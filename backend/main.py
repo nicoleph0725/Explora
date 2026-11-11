@@ -1,9 +1,11 @@
 import os
 import sys
+import time
+import statistics
 from pathlib import Path
 from fastapi.concurrency import asynccontextmanager
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 import models  # Must import models first so SQLModel registers tables into metadata
 from database import init_db, engine
@@ -52,6 +54,37 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Server-side latency of page syncs (PUT /journals/{id}/pages), kept in memory until restart
+save_latencies_ms = []
+
+
+@app.middleware("http")
+async def time_page_syncs(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    if request.method == "PUT" and request.url.path.endswith("/pages"):
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        save_latencies_ms.append(elapsed_ms)
+        print(f"[latency] PUT {request.url.path} {response.status_code} {elapsed_ms:.1f}ms")
+    return response
+
+
+# Dev-only: summary of recorded page sync latencies
+@app.get("/debug/latency")
+def latency_stats():
+    if not save_latencies_ms:
+        return {"count": 0}
+    data = sorted(save_latencies_ms)
+    return {
+        "count": len(data),
+        "mean_ms": round(statistics.mean(data), 1),
+        "median_ms": round(statistics.median(data), 1),
+        "p95_ms": round(data[int(0.95 * (len(data) - 1))], 1),
+        "min_ms": round(data[0], 1),
+        "max_ms": round(data[-1], 1),
+    }
+
 
 #example endpoint:
 @app.get("/test/{item_id}/")

@@ -5,15 +5,23 @@ Journal & Page API Tests
 
 import pytest
 
-
+# Test creating a new journal
 def test_create_journal(auth_client):
-    """
-    Test creating a new journal.
-    Hint: Use auth_client to POST to /journals/ with json payload:
-      {"title": "Tokyo Trip 2026", "destination": "Tokyo, Japan"}
-    Assert status_code == 200 and data["title"] == "Tokyo Trip 2026".
-    """
-    pass
+    payload = {                                                                                                                                   
+            "title": "Trip to Kyoto",                                                                                                                 
+            "destination": "Kyoto, Japan",                                                                                                            
+            "description": "Memories from Japan",                                                                                                     
+        }                                                                                                                                             
+                                                                                                                                                      
+    response = auth_client.post("/journals/", json=payload)  
+
+    assert response.status_code == 201                                                                                                                                                                                                                                                          
+    data = response.json()                                                                                                                        
+    assert data["title"] == "Trip to Kyoto"     
+
+    # The backend automatically created 1 default page:                                                                                           
+    assert data["page_count"] == 1                                                                                                                
+    assert len(data["pages"]) == 1
 
 
 def test_get_user_journals(auth_client):

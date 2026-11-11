@@ -5,7 +5,7 @@ Authentication & User API Tests
 
 import pytest
 
-
+# Test that shows a valid user can signup, returns HTTP 200
 def test_signup_success(client):
     response = client.post(                                                                                                                       
             "/auth/signup",                                                                                                                          
@@ -33,17 +33,33 @@ def test_signup_duplicate_email(client):
     """
     Test that signing up with an already registered email returns 400.
     """
-    pass
+    response = client.post(                                                                                                                       
+                "/auth/signup",                                                                                                                          
+                json={
+                    "email": "tester@example.com",
+                    "full_name": "Test User",
+                    "password": "securepassword123"
+                }     
+        )   
+    response
+    data = response.json()
 
 
 def test_login_success(client):
-    """
-    Test logging in with form data.
-    Hint: POST to /auth/token with data:
-      {"username": "<registered_email>", "password": "<password>"}
-    Assert status_code == 200 and 'access_token' in response.json().
-    """
-    pass
+    payload = {                                                                                                                                   
+            "email": "tester@example.com",                                                                                                            
+            "full_name": "Test User",                                                                                                                 
+            "password": "securepassword123",                                                                                                          
+        }                                                                                                                                             
+                                                                                                                                                      
+    # 1. First signup: Should succeed (200)                                                                                                       
+    first_res = client.post("/auth/signup", json=payload)                                                                                         
+    assert first_res.status_code == 200                                                                                                           
+                                                                                                                                                      
+    # 2. Second signup with the SAME email: Should fail with 400                                                                                  
+    duplicate_res = client.post("/auth/signup", json=payload)                                                                                     
+    assert duplicate_res.status_code == 400                                                                                                       
+    assert duplicate_res.json()["detail"] == "Email is already registered"   
 
 
 def test_login_invalid_password(client):

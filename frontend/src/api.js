@@ -92,11 +92,34 @@ export async function updateJournal(journalId, updateData) {
  * Autosave & sync all pages + canvas elements to the database
  * PUT /journals/{journalId}/pages
  */
+// Dev-only: browser round-trip save latencies; run latencyStats() in the console for a summary
+const saveLatenciesMs = []
+window.latencyStats = () => {
+  if (saveLatenciesMs.length === 0) return { count: 0 }
+  const data = [...saveLatenciesMs].sort((a, b) => a - b)
+  const mid = Math.floor(data.length / 2)
+  const median = data.length % 2 ? data[mid] : (data[mid - 1] + data[mid]) / 2
+  const round = (n) => Math.round(n * 10) / 10
+  return {
+    count: data.length,
+    mean_ms: round(data.reduce((sum, n) => sum + n, 0) / data.length),
+    median_ms: round(median),
+    p95_ms: round(data[Math.floor(0.95 * (data.length - 1))]),
+    min_ms: round(data[0]),
+    max_ms: round(data[data.length - 1]),
+  }
+}
+
 export async function saveJournalPages(journalId, { title, pages }) {
+  const start = performance.now()
   const response = await api.put(`/journals/${journalId}/pages`, {
     title,
     pages,
   })
+  // Round-trip latency as seen by the browser (includes network + serialization)
+  const elapsedMs = performance.now() - start
+  saveLatenciesMs.push(elapsedMs)
+  console.log(`[latency] save round trip: ${elapsedMs.toFixed(1)}ms`)
   return response.data
 }
 

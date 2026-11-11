@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session, select, delete
 
 from database import get_session
 from models import User, Journal, Page
@@ -274,13 +274,11 @@ def sync_journal_pages(
     journal.updated_at = datetime.now(timezone.utc)
     db.add(journal)
 
-    # Delete existing pages and re-insert synchronized pages
-    statement = select(Page).where(Page.journal_id == journal.id)
-    existing_pages = db.exec(statement).all()
-    for ep in existing_pages:
-        db.delete(ep)
+    # Delete existing pages in a single statement (instead of one DELETE per page)
+    db.exec(delete(Page).where(Page.journal_id == journal.id))
 
-    # Insert incoming pages
+    # Insert incoming pages (added together so SQLAlchemy batches them into one INSERT)
+    new_pages = []
     for idx, p in enumerate(data.pages):
         page_num = p.get("pageNumber") or p.get("page_number") or (idx + 1)
         bg_color = p.get("bgColor") or p.get("background_color") or "#FAF6F0"
@@ -308,16 +306,21 @@ def sync_journal_pages(
             created_at=datetime.now(timezone.utc),
             updated_at=datetime.now(timezone.utc)
         )
-        db.add(page_record)
+        new_pages.append(page_record)
 
+    db.add_all(new_pages)
+
+    # Read response values before commit; afterwards the journal is expired and
+    # accessing it would trigger extra queries to reload it and its pages
+    journal_id_str = str(journal.id)
+    updated_at = journal.updated_at
     db.commit()
-    db.refresh(journal)
 
     return {
         "status": "saved",
-        "journal_id": str(journal.id),
-        "updated_at": journal.updated_at.isoformat(),
-        "pages_count": len(journal.pages)
+        "journal_id": journal_id_str,
+        "updated_at": updated_at.isoformat(),
+        "pages_count": len(new_pages)
     }
 
 
