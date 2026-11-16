@@ -16,13 +16,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
+const NEW_JOURNAL_ID = '22222222-2222-4222-8222-222222222222'
+
 vi.mock('../../api', () => ({
   saveJournalPages: vi.fn(() => Promise.resolve({})),
-  createJournal: vi.fn(() => Promise.resolve({ id: 'new-id' })),
-  isUUID: () => true,
+  createJournal: vi.fn(() => Promise.resolve({ id: NEW_JOURNAL_ID })),
+  isUUID: (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id),
 }))
 
-import { saveJournalPages } from '../../api'
+import { saveJournalPages, createJournal } from '../../api'
 import { useScrapbookAutosave, autosaveStats, AUTOSAVE_DEBOUNCE_MS } from './useScrapbookAutosave'
 
 const JOURNAL_ID = '11111111-1111-1111-1111-111111111111'
@@ -47,10 +49,10 @@ const SESSION = [
 ]
 
 // ---- Harness --------------------------------------------------------------
-function setup() {
+function setup({ journalId = JOURNAL_ID } = {}) {
   let version = 0
   const makePages = () => [{ id: 'page-1', elements: [{ id: 'el', x: version }] }]
-  const props = { pages: makePages(), scrapbookTitle: 'Trip', journalId: JOURNAL_ID, setJournalId: () => {}, scrapbook: {} }
+  const props = { pages: makePages(), scrapbookTitle: 'Trip', journalId, setJournalId: () => {}, scrapbook: {} }
   const hook = renderHook((p) => useScrapbookAutosave(p), { initialProps: props })
 
   const edit = () => {
@@ -61,7 +63,7 @@ function setup() {
   const advance = async (ms) => {
     await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
   }
-  return { edit, advance, latestVersion: () => version }
+  return { hook, edit, advance, latestVersion: () => version }
 }
 
 async function play(steps, { edit, advance }) {
@@ -90,6 +92,7 @@ describe('useScrapbookAutosave debouncer', () => {
     localStorage.clear()
     localStorage.setItem('token', 'test-token')
     saveJournalPages.mockClear()
+    createJournal.mockClear()
     autosaveStats.reset()
   })
   afterEach(() => vi.useRealTimers())
@@ -132,5 +135,32 @@ describe('useScrapbookAutosave debouncer', () => {
 
     expect(actual).toBeLessThan(naive)
     expect(reduction).toBeGreaterThanOrEqual(85)
+  })
+
+  it('creates a new journal only once while the create request is in flight', async () => {
+    let resolveCreate
+    createJournal.mockImplementationOnce(() => new Promise((resolve) => { resolveCreate = resolve }))
+    const h = setup({ journalId: null })
+
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1) // first save starts the create
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1) // second save must wait, not create again
+
+    expect(createJournal).toHaveBeenCalledTimes(1)
+    await act(async () => resolveCreate({ id: NEW_JOURNAL_ID }))
+
+    expect(saveJournalPages).toHaveBeenCalledTimes(1)
+    expect(saveJournalPages.mock.calls[0][0]).toBe(NEW_JOURNAL_ID)
+  })
+
+  it('reports an error instead of "saved" when a save fails', async () => {
+    saveJournalPages.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }))
+    const h = setup()
+
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1)
+
+    expect(h.hook.result.current.saveStatus).toBe('error')
   })
 })

@@ -1,3 +1,5 @@
+import { UserIcon } from './ui/icons'
+
 export default function Navbar({ onLogout, onNewEntry, user }) {
   const nameToDisplay = user?.full_name || localStorage.getItem('user_full_name')
 
@@ -20,8 +22,9 @@ export default function Navbar({ onLogout, onNewEntry, user }) {
             <li className="nav-item rounded-md hover:bg-beige-medium/50">About</li>
             <li className="nav-item rounded-md hover:bg-beige-medium/50">Profile</li>
             {nameToDisplay && (
-              <li className="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-parchment border border-beige-dark text-xs font-mono text-maroon-dark font-semibold shadow-2xs">
-                👤 {nameToDisplay}
+              <li className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-parchment border border-beige-dark text-xs font-mono text-maroon-dark font-semibold shadow-2xs">
+                <UserIcon size={13} weight="duotone" className="text-maroon" />
+                <span>{nameToDisplay}</span>
               </li>
             )}
             {onLogout && (

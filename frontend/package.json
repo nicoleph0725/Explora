@@ -12,6 +12,7 @@
     "bench:autosave": "vitest run src/scrapbook/hooks/useScrapbookAutosave.test.js --silent=false"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "axios": "^1.18.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"

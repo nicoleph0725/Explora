@@ -1,10 +1,12 @@
+import { memo } from 'react'
 import CanvasElement from './CanvasElement'
 import AddPageButton from './AddPageButton'
+import { PAGE_HEIGHT, PAGE_WIDTH } from '../elements/elementBox'
 
-export default function ScrapbookCanvas({
+function ScrapbookCanvas({
   zoomLevel,
   activePage,
-  pages,
+  pageCount,
   selectedElementId,
   setSelectedElementId,
   transformState,
@@ -61,8 +63,8 @@ export default function ScrapbookCanvas({
             ref={canvasRef}
             style={{
               ...getPatternBg(activePage?.bgPattern, activePage?.bgColor || '#FAF6F0'),
-              width: '760px',
-              height: '520px',
+              width: PAGE_WIDTH,
+              height: PAGE_HEIGHT,
             }}
             onClick={(e) => {
               if (e.target === canvasRef.current || e.target.classList.contains('canvas-bg-target')) {
@@ -78,7 +80,7 @@ export default function ScrapbookCanvas({
           >
             {/* Page Number Stamp in Corner */}
             <div className="absolute bottom-3 right-4 font-mono text-[11px] text-stone-400/80 tracking-widest pointer-events-none select-none">
-              PAGE {activePage?.pageNumber} OF {pages.length}
+              PAGE {activePage?.pageNumber} OF {pageCount}
             </div>
 
             {/* Page Elements */}
@@ -94,14 +96,11 @@ export default function ScrapbookCanvas({
                   isSelected={isSelected}
                   isInteracting={isInteracting}
                   interactionType={interactionType}
-                  onMouseDown={(e, targetEl, elRef, shouldDrag) => {
-                    e.stopPropagation()
-                    onStartMove && onStartMove(e, targetEl, shouldDrag)
-                  }}
+                  onStartMove={onStartMove}
                   onStartResize={onStartResize}
                   onStartRotate={onStartRotate}
-                  onUpdate={(updates) => updateSelectedElement(updates, el.id)}
-                  onDelete={() => deleteSelectedElement(el.id)}
+                  onUpdateElement={updateSelectedElement}
+                  onDeleteElement={deleteSelectedElement}
                 />
               )
             })}
@@ -114,3 +113,6 @@ export default function ScrapbookCanvas({
     </main>
   )
 }
+
+export default memo(ScrapbookCanvas)
+

@@ -1,39 +1,70 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from sqlmodel import Session, select, delete
+from typing import Any, Dict, List, Optional
 
-from database import get_session
-from models import User, Journal, Page
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
+from sqlmodel import Session, delete, func, select
+
+import storage
 from auth.sign_up import get_current_active_user
+from database import get_session
+from models import Journal, MediaAsset, Page, User
 
 router = APIRouter(prefix="/journals", tags=["journals"])
+
+DEFAULT_BG_COLOR = "#FAF6F0"
+DEFAULT_PATTERN = "plain"
+
+# Element fields that reference media. Media must live in object storage, so
+# inline base64 ("data:...") payloads are rejected instead of bloating the DB.
+MEDIA_FIELDS = ("imageUrl", "videoUrl", "posterUrl")
 
 
 # ==========================================
 # Schemas (Data Transfer Objects)
 # ==========================================
 
-class PageData(BaseModel):
-    id: Optional[str] = None
-    page_number: Optional[int] = 1
+class PageIn(BaseModel):
+    """A page as sent by the editor. Snake-case aliases are still accepted."""
+
     pageNumber: Optional[int] = None
-    title: Optional[str] = None
-    background_color: Optional[str] = None
+    page_number: Optional[int] = None
     bgColor: Optional[str] = None
+    background_color: Optional[str] = None
     bgPattern: Optional[str] = None
     template_id: Optional[str] = None
-    elements: List[Dict[str, Any]] = []
+    elements: List[Dict[str, Any]] = Field(default_factory=list)
+
+    @field_validator("elements")
+    @classmethod
+    def no_inline_media(cls, elements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        for el in elements:
+            for field in MEDIA_FIELDS:
+                value = el.get(field)
+                if isinstance(value, str) and value.startswith("data:"):
+                    raise ValueError(f"'{field}' must be an uploaded media URL, not inline data")
+        return elements
+
+    def to_record(self, journal_id: uuid.UUID, fallback_number: int) -> Page:
+        now = datetime.now(timezone.utc)
+        return Page(
+            journal_id=journal_id,
+            page_number=self.pageNumber or self.page_number or fallback_number,
+            background_color=self.bgColor or self.background_color or DEFAULT_BG_COLOR,
+            template_id=self.bgPattern or self.template_id or DEFAULT_PATTERN,
+            elements=self.elements,
+            created_at=now,
+            updated_at=now,
+        )
 
 
 class JournalCreate(BaseModel):
-    title: str
+    title: Optional[str] = None
     description: Optional[str] = None
     cover_image_url: Optional[str] = None
     destination: Optional[str] = None
-    pages: Optional[List[PageData]] = None
+    pages: Optional[List[PageIn]] = None
 
 
 class JournalUpdate(BaseModel):
@@ -45,45 +76,67 @@ class JournalUpdate(BaseModel):
 
 class PagesSyncRequest(BaseModel):
     title: Optional[str] = None
-    pages: List[Dict[str, Any]]
+    pages: List[PageIn]
 
 
 # ==========================================
 # Helpers
 # ==========================================
 
-def format_page_response(page: Page) -> Dict[str, Any]:
+def welcome_page(title: str) -> PageIn:
+    return PageIn(
+        pageNumber=1,
+        bgPattern="dots",
+        elements=[
+            {
+                "id": "el-welcome-title", "type": "text", "x": 200, "y": 80, "width": 360,
+                "text": title, "fontFamily": "Playfair Display", "fontSize": 32, "fontWeight": "bold",
+                "color": "#722F37", "textAlign": "center", "rotation": 0, "zIndex": 1,
+            },
+            {
+                "id": "el-welcome-note", "type": "text", "x": 180, "y": 160, "width": 400,
+                "text": "Click items from the left sidebar to add photos, stickers, and notes! "
+                        "Drag them anywhere on the page.",
+                "fontFamily": "Caveat", "fontSize": 22, "color": "#555", "textAlign": "center",
+                "rotation": 0, "zIndex": 2,
+            },
+        ],
+    )
+
+
+def get_owned_journal(journal_id: uuid.UUID, user: User, db: Session) -> Journal:
+    journal = db.get(Journal, journal_id)
+    if not journal or journal.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Scrapbook journal not found")
+    return journal
+
+
+def format_page(page: Page) -> Dict[str, Any]:
     return {
         "id": str(page.id),
         "pageNumber": page.page_number,
-        "page_number": page.page_number,
         "title": f"Page {page.page_number}",
-        "bgColor": page.background_color or "#FAF6F0",
-        "background_color": page.background_color or "#FAF6F0",
-        "bgPattern": page.template_id or "plain",
-        "template_id": page.template_id or "plain",
+        "bgColor": page.background_color or DEFAULT_BG_COLOR,
+        "bgPattern": page.template_id or DEFAULT_PATTERN,
         "elements": page.elements or [],
     }
 
 
-def format_journal_response(journal: Journal, include_pages: bool = True) -> Dict[str, Any]:
-    pages_data = []
-    if include_pages and journal.pages:
-        # Sort pages by page_number
-        sorted_pages = sorted(journal.pages, key=lambda p: p.page_number)
-        pages_data = [format_page_response(p) for p in sorted_pages]
-
-    return {
+def format_journal(journal: Journal, pages: Optional[List[Page]] = None, page_count: Optional[int] = None) -> Dict[str, Any]:
+    """`pages=None` returns a summary (no page bodies), used by the journal list."""
+    data = {
         "id": str(journal.id),
         "title": journal.title,
         "description": journal.description,
         "cover_image_url": journal.cover_image_url,
         "destination": journal.destination,
-        "page_count": len(journal.pages) if journal.pages else 0,
-        "pages": pages_data,
+        "page_count": len(pages) if pages is not None else (page_count or 0),
         "created_at": journal.created_at.isoformat() if journal.created_at else None,
         "updated_at": journal.updated_at.isoformat() if journal.updated_at else None,
     }
+    if pages is not None:
+        data["pages"] = [format_page(p) for p in sorted(pages, key=lambda p: p.page_number)]
+    return data
 
 
 # ==========================================
@@ -91,257 +144,127 @@ def format_journal_response(journal: Journal, include_pages: bool = True) -> Dic
 # ==========================================
 
 @router.get("/")
-def list_journals(
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
-):
-    """
-    List all journals for the authenticated user
-    """
-    statement = (
-        select(Journal)
+def list_journals(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_session)):
+    """List the user's journals (summaries only; fetch one journal for its pages)."""
+    page_counts = (
+        select(Page.journal_id, func.count(Page.id).label("page_count"))
+        .group_by(Page.journal_id)
+        .subquery()
+    )
+    rows = db.exec(
+        select(Journal, page_counts.c.page_count)
+        .outerjoin(page_counts, page_counts.c.journal_id == Journal.id)
         .where(Journal.user_id == current_user.id)
         .order_by(Journal.updated_at.desc())
-    )
-    journals = db.exec(statement).all()
-    return [format_journal_response(j, include_pages=True) for j in journals]
+    ).all()
+    return [format_journal(journal, page_count=count) for journal, count in rows]
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_journal(
     data: JournalCreate,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
+    db: Session = Depends(get_session),
 ):
-    """
-    Create a new scrapbook journal with optional initial pages
-    """
-    new_journal = Journal(
+    """Create a journal with the given pages, or a single welcome page."""
+    now = datetime.now(timezone.utc)
+    title = data.title or "New Travel Journal"
+    journal = Journal(
         user_id=current_user.id,
-        title=data.title or "New Travel Journal",
+        title=title,
         description=data.description,
         cover_image_url=data.cover_image_url,
         destination=data.destination or "My Journey",
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc)
+        created_at=now,
+        updated_at=now,
     )
-    db.add(new_journal)
+    db.add(journal)
+    db.flush()  # assigns journal.id without a separate commit
+
+    pages_in = data.pages or [welcome_page(title)]
+    pages = [p.to_record(journal.id, idx + 1) for idx, p in enumerate(pages_in)]
+    db.add_all(pages)
     db.commit()
-    db.refresh(new_journal)
-
-    # Add initial pages if provided, or create 1 blank default page
-    pages_to_add = data.pages if data.pages and len(data.pages) > 0 else [
-        PageData(
-            page_number=1,
-            bgColor="#FAF6F0",
-            bgPattern="dots",
-            elements=[
-                {
-                    "id": "el-welcome-title",
-                    "type": "text",
-                    "x": 200,
-                    "y": 80,
-                    "width": 360,
-                    "text": data.title or "My Travel Journal",
-                    "fontFamily": "Playfair Display",
-                    "fontSize": 32,
-                    "fontWeight": "bold",
-                    "color": "#722F37",
-                    "textAlign": "center",
-                    "rotation": 0,
-                    "zIndex": 1
-                },
-                {
-                    "id": "el-welcome-note",
-                    "type": "text",
-                    "x": 180,
-                    "y": 160,
-                    "width": 400,
-                    "text": "Click items from the left sidebar to add photos, stickers, and notes! Drag them anywhere on the page.",
-                    "fontFamily": "Caveat",
-                    "fontSize": 22,
-                    "color": "#555",
-                    "textAlign": "center",
-                    "rotation": 0,
-                    "zIndex": 2
-                }
-            ]
-        )
-    ]
-
-    for idx, p in enumerate(pages_to_add):
-        p_num = p.pageNumber or p.page_number or (idx + 1)
-        p_bg = p.bgColor or p.background_color or "#FAF6F0"
-        p_pattern = p.bgPattern or p.template_id or "plain"
-
-        page_record = Page(
-            journal_id=new_journal.id,
-            page_number=p_num,
-            background_color=p_bg,
-            template_id=p_pattern,
-            elements=p.elements or [],
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc)
-        )
-        db.add(page_record)
-
-    db.commit()
-    db.refresh(new_journal)
-
-    return format_journal_response(new_journal, include_pages=True)
+    db.refresh(journal)
+    return format_journal(journal, pages=journal.pages)
 
 
 @router.get("/{journal_id}")
 def get_journal(
-    journal_id: str,
+    journal_id: uuid.UUID,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
+    db: Session = Depends(get_session),
 ):
-    """
-    Fetch a single scrapbook journal and all of its pages & canvas elements
-    """
-    try:
-        j_uuid = uuid.UUID(journal_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid journal ID format")
-
-    journal = db.get(Journal, j_uuid)
-    if not journal or journal.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Scrapbook journal not found")
-
-    return format_journal_response(journal, include_pages=True)
+    """Fetch one journal with all of its pages and canvas elements."""
+    journal = get_owned_journal(journal_id, current_user, db)
+    return format_journal(journal, pages=journal.pages)
 
 
 @router.put("/{journal_id}")
 def update_journal_metadata(
-    journal_id: str,
+    journal_id: uuid.UUID,
     data: JournalUpdate,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
+    db: Session = Depends(get_session),
 ):
-    """
-    Update journal title, destination, description, or cover image
-    """
-    try:
-        j_uuid = uuid.UUID(journal_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid journal ID format")
-
-    journal = db.get(Journal, j_uuid)
-    if not journal or journal.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Scrapbook journal not found")
-
-    if data.title is not None:
-        journal.title = data.title
-    if data.destination is not None:
-        journal.destination = data.destination
-    if data.description is not None:
-        journal.description = data.description
-    if data.cover_image_url is not None:
-        journal.cover_image_url = data.cover_image_url
-
+    """Update title, destination, description, or cover image."""
+    journal = get_owned_journal(journal_id, current_user, db)
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(journal, field, value)
     journal.updated_at = datetime.now(timezone.utc)
     db.add(journal)
     db.commit()
     db.refresh(journal)
-
-    return format_journal_response(journal, include_pages=True)
+    return format_journal(journal, pages=journal.pages)
 
 
 @router.put("/{journal_id}/pages")
 def sync_journal_pages(
-    journal_id: str,
+    journal_id: uuid.UUID,
     data: PagesSyncRequest,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
+    db: Session = Depends(get_session),
 ):
-    """
-    Autosave & sync all pages and canvas elements for a scrapbook journal
-    """
-    try:
-        j_uuid = uuid.UUID(journal_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid journal ID format")
-
-    journal = db.get(Journal, j_uuid)
-    if not journal or journal.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Scrapbook journal not found")
-
-    # Update journal title if passed
+    """Autosave: replace all pages of a journal with the editor's current state."""
+    journal = get_owned_journal(journal_id, current_user, db)
     if data.title:
         journal.title = data.title
-
     journal.updated_at = datetime.now(timezone.utc)
     db.add(journal)
 
-    # Delete existing pages in a single statement (instead of one DELETE per page)
+    # Replace pages wholesale: one DELETE plus one batched INSERT. Page ids are
+    # always generated here; client-side ids are only React keys.
     db.exec(delete(Page).where(Page.journal_id == journal.id))
-
-    # Insert incoming pages (added together so SQLAlchemy batches them into one INSERT)
-    new_pages = []
-    for idx, p in enumerate(data.pages):
-        page_num = p.get("pageNumber") or p.get("page_number") or (idx + 1)
-        bg_color = p.get("bgColor") or p.get("background_color") or "#FAF6F0"
-        bg_pattern = p.get("bgPattern") or p.get("template_id") or "plain"
-        elements = p.get("elements", [])
-
-        # Try to parse or preserve page UUID if valid
-        raw_id = p.get("id")
-        page_uuid = None
-        if raw_id:
-            try:
-                page_uuid = uuid.UUID(str(raw_id))
-            except ValueError:
-                page_uuid = uuid.uuid4()
-        else:
-            page_uuid = uuid.uuid4()
-
-        page_record = Page(
-            id=page_uuid,
-            journal_id=journal.id,
-            page_number=page_num,
-            background_color=bg_color,
-            template_id=bg_pattern,
-            elements=elements,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc)
-        )
-        new_pages.append(page_record)
-
+    new_pages = [p.to_record(journal.id, idx + 1) for idx, p in enumerate(data.pages)]
     db.add_all(new_pages)
 
     # Read response values before commit; afterwards the journal is expired and
     # accessing it would trigger extra queries to reload it and its pages
-    journal_id_str = str(journal.id)
-    updated_at = journal.updated_at
-    db.commit()
-
-    return {
+    response = {
         "status": "saved",
-        "journal_id": journal_id_str,
-        "updated_at": updated_at.isoformat(),
-        "pages_count": len(new_pages)
+        "journal_id": str(journal.id),
+        "updated_at": journal.updated_at.isoformat(),
+        "pages_count": len(new_pages),
     }
+    db.commit()
+    return response
 
 
 @router.delete("/{journal_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_journal(
-    journal_id: str,
+    journal_id: uuid.UUID,
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_session)
+    db: Session = Depends(get_session),
 ):
-    """
-    Delete a scrapbook journal and its pages
-    """
-    try:
-        j_uuid = uuid.UUID(journal_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid journal ID format")
+    """Delete a journal, its pages, and the media uploaded to it."""
+    journal = get_owned_journal(journal_id, current_user, db)
+    media = db.exec(select(MediaAsset).where(MediaAsset.journal_id == journal.id)).all()
+    storage_paths = [path for m in media for path in (m.storage_path, m.thumbnail_path)]
 
-    journal = db.get(Journal, j_uuid)
-    if not journal or journal.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Scrapbook journal not found")
-
+    for asset in media:
+        db.delete(asset)
     db.delete(journal)
     db.commit()
+
+    storage.delete_objects(storage_paths)
     return None

@@ -21,14 +21,12 @@ export function useKeyboardShortcuts({
 }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Don't intercept native text inputs
+      // While typing (inputs, or any editable text: text boxes, captions, titles,
+      // sticker/stamp text) keys edit the text. Escape just leaves the text.
       const activeEl = document.activeElement
-      const isNativeField = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA'
-      if (isNativeField) return
-
-      // If the user is actively typing inside a contentEditable text element, let backspace/delete edit characters
-      const isEditingContent = activeEl?.isContentEditable && selectedElement?.type === 'text'
-      if (isEditingContent && (e.key === 'Delete' || e.key === 'Backspace')) {
+      const isTyping = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA' || activeEl?.isContentEditable
+      if (isTyping) {
+        if (e.key === 'Escape') activeEl.blur()
         return
       }
 

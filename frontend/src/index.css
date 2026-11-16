@@ -61,4 +61,474 @@
     .passport-stamp {
         @apply border-2 border-dashed border-stamp-blue text-stamp-blue font-mono uppercase rounded-full flex flex-col items-center justify-center p-2 tracking-widest text-center opacity-85 rotate-[-8deg] select-none;
     }
+
+    /* Film strip sprocket holes along the top & bottom edge of a video still */
+    .film-sprockets::before,
+    .film-sprockets::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 8px;
+        z-index: 1;
+        background-image: repeating-linear-gradient(90deg, rgba(250, 246, 240, 0.85) 0 6px, transparent 6px 14px);
+        background-color: rgba(28, 25, 23, 0.9);
+        background-size: 14px 4px;
+        background-position: 4px center;
+        background-repeat: repeat-x;
+        pointer-events: none;
+    }
+    .film-sprockets::before { top: 0; }
+    .film-sprockets::after { bottom: 0; }
+}
+
+/* ===== Journal view ===== */
+.journal-hardcover {
+    background-color: #4A1B21;
+    padding: 14px 18px;
+    border-radius: 8px;
+    box-shadow:
+        -3px 2px 0 #E6D8C9,
+        -4px 3px 0 #4A1B21,
+        -6px 4px 0 #F2EAE1,
+        -7px 5px 0 #4A1B21,
+        3px 2px 0 #E6D8C9,
+        4px 3px 0 #4A1B21,
+        6px 4px 0 #F2EAE1,
+        7px 5px 0 #4A1B21,
+        0 24px 48px rgba(42, 18, 21, 0.45);
+}
+
+.journal-endpaper {
+    background-color: #E6D8C9;
+    background-image:
+        radial-gradient(rgba(114, 47, 55, 0.1) 1px, transparent 1px),
+        radial-gradient(rgba(197, 168, 128, 0.16) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+}
+
+.journal-spine-left::after,
+.journal-spine-right::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 25;
+}
+
+.journal-spine-left::after {
+    background: linear-gradient(
+        to left,
+        rgba(74, 27, 33, 0.18) 0%,
+        rgba(255, 255, 255, 0.45) 4%,
+        rgba(74, 27, 33, 0.02) 12%,
+        transparent 28%
+    );
+}
+
+.journal-spine-right::after {
+    background: linear-gradient(
+        to right,
+        rgba(74, 27, 33, 0.18) 0%,
+        rgba(255, 255, 255, 0.45) 4%,
+        rgba(74, 27, 33, 0.02) 12%,
+        transparent 28%
+    );
+}
+
+.journal-spine-seam {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: rgba(74, 27, 33, 0.55);
+    z-index: 30;
+    pointer-events: none;
+}
+
+.journal-spine-seam::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 50%;
+    width: 0;
+    transform: translateX(-50%);
+    border-left: 1px dashed rgba(197, 168, 128, 0.75);
+}
+
+.journal-ribbon {
+    position: absolute;
+    top: -4px;
+    width: 22px;
+    height: 70px;
+    background-color: #722F37;
+    background-image:
+        linear-gradient(to bottom, rgba(197, 168, 128, 0.65) 50%, transparent 50%),
+        linear-gradient(to bottom, rgba(197, 168, 128, 0.65) 50%, transparent 50%);
+    background-size: 1px 6px, 1px 6px;
+    background-position: 2px 0, calc(100% - 2px) 0;
+    background-repeat: repeat-y;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    filter: drop-shadow(0 4px 6px rgba(20, 10, 12, 0.5));
+    z-index: 45;
+    pointer-events: none;
+}
+
+.journal-perspective {
+    perspective: 2200px;
+}
+
+.journal-flip-leaf {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    transform-style: preserve-3d;
+    will-change: transform;
+    z-index: 40;
+    pointer-events: none;
+}
+
+.journal-flip-next {
+    left: 50%;
+    transform-origin: left center;
+    animation: journal-turn-next 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.journal-flip-prev {
+    left: 0;
+    transform-origin: right center;
+    animation: journal-turn-prev 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.journal-flip-single {
+    left: 0;
+    width: 100%;
+    transform-origin: left center;
+}
+
+.journal-flip-single-next {
+    animation: journal-turn-next 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.journal-flip-single-prev {
+    animation: journal-turn-single-prev 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.journal-flip-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+}
+
+.journal-flip-back {
+    transform: rotateY(180deg);
+}
+
+@keyframes journal-turn-next {
+    0% {
+        transform: rotateY(0deg);
+    }
+    100% {
+        transform: rotateY(-180deg);
+    }
+}
+
+@keyframes journal-turn-prev {
+    0% {
+        transform: rotateY(0deg);
+    }
+    100% {
+        transform: rotateY(180deg);
+    }
+}
+
+@keyframes journal-turn-single-prev {
+    0% {
+        transform: rotateY(-180deg);
+    }
+    100% {
+        transform: rotateY(0deg);
+    }
+}
+
+.journal-under-shadow {
+    position: absolute;
+    inset: 0;
+    will-change: opacity;
+    pointer-events: none;
+    z-index: 28;
+}
+
+.journal-under-shadow-left,
+.journal-under-shadow-right {
+    background: rgba(42, 18, 21, 0.22);
+    animation: journal-shadow-sweep 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.journal-under-shadow-reveal {
+    background: rgba(42, 18, 21, 0.25);
+    animation: journal-shadow-reveal 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+@keyframes journal-shadow-sweep {
+    0% { opacity: 0; }
+    55% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes journal-shadow-reveal {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+.journal-wax-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 35% 30%, #9C4D58, #722F37 65%, #4A1B21 100%);
+    color: #FAF6F0;
+    border: 2px solid #C5A880;
+    box-shadow:
+        0 4px 12px rgba(20, 10, 12, 0.55),
+        inset 0 1px 2px rgba(255, 255, 255, 0.25);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.journal-wax-btn-sm {
+    width: 38px;
+    height: 38px;
+}
+
+.journal-wax-btn:hover:not(:disabled) {
+    transform: scale(1.06);
+    box-shadow:
+        0 0 0 3px rgba(197, 168, 128, 0.45),
+        0 6px 16px rgba(20, 10, 12, 0.65);
+}
+
+.journal-wax-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.journal-lightbox-backdrop {
+    background: radial-gradient(circle, rgba(42, 18, 21, 0.88), rgba(20, 10, 12, 0.96));
+}
+
+.journal-lightbox-mat {
+    background-color: #FAF6F0;
+    padding: 20px 20px 24px;
+    border: 2px solid #E6D8C9;
+    border-radius: 4px;
+    box-shadow:
+        0 28px 64px rgba(0, 0, 0, 0.7),
+        inset 0 0 0 1px rgba(197, 168, 128, 0.35);
+}
+
+.journal-photo-corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    background-color: #722F37;
+    z-index: 10;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.journal-photo-corner-tl {
+    top: -2px;
+    left: -2px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    border-top: 2px solid #C5A880;
+    border-left: 2px solid #C5A880;
+}
+
+.journal-photo-corner-tr {
+    top: -2px;
+    right: -2px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    border-top: 2px solid #C5A880;
+    border-right: 2px solid #C5A880;
+}
+
+.journal-photo-corner-bl {
+    bottom: -2px;
+    left: -2px;
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+    border-bottom: 2px solid #C5A880;
+    border-left: 2px solid #C5A880;
+}
+
+.journal-photo-corner-br {
+    bottom: -2px;
+    right: -2px;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    border-bottom: 2px solid #C5A880;
+    border-right: 2px solid #C5A880;
+}
+
+/* ===== Decorations (stickers, tape, stamps) ===== */
+.washi-tape-serrated {
+    --teeth: 6px;
+    -webkit-mask-image:
+        linear-gradient(to right, transparent 4px, #000 4px calc(100% - 4px), transparent calc(100% - 4px)),
+        linear-gradient(135deg, #000 50%, transparent 50%),
+        linear-gradient(45deg, #000 50%, transparent 50%),
+        linear-gradient(-135deg, #000 50%, transparent 50%),
+        linear-gradient(-45deg, #000 50%, transparent 50%);
+    -webkit-mask-size:
+        100% 100%,
+        4px var(--teeth),
+        4px var(--teeth),
+        4px var(--teeth),
+        4px var(--teeth);
+    -webkit-mask-position:
+        center,
+        left top,
+        left top,
+        right top,
+        right top;
+    -webkit-mask-repeat:
+        no-repeat,
+        repeat-y,
+        repeat-y,
+        repeat-y,
+        repeat-y;
+    mask-image:
+        linear-gradient(to right, transparent 4px, #000 4px calc(100% - 4px), transparent calc(100% - 4px)),
+        linear-gradient(135deg, #000 50%, transparent 50%),
+        linear-gradient(45deg, #000 50%, transparent 50%),
+        linear-gradient(-135deg, #000 50%, transparent 50%),
+        linear-gradient(-45deg, #000 50%, transparent 50%);
+    mask-size:
+        100% 100%,
+        4px var(--teeth),
+        4px var(--teeth),
+        4px var(--teeth),
+        4px var(--teeth);
+    mask-position:
+        center,
+        left top,
+        left top,
+        right top,
+        right top;
+    mask-repeat:
+        no-repeat,
+        repeat-y,
+        repeat-y,
+        repeat-y,
+        repeat-y;
+    filter: drop-shadow(0 1px 2px rgba(42, 18, 21, 0.16));
+}
+
+.postage-stamp-perforated {
+    --perf-r: 3.5px;
+    --perf-step: 11px;
+    -webkit-mask-image:
+        radial-gradient(circle at calc(var(--perf-step) / 2) 0, transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at calc(var(--perf-step) / 2) 100%, transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at 0 calc(var(--perf-step) / 2), transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at 100% calc(var(--perf-step) / 2), transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px));
+    -webkit-mask-size:
+        var(--perf-step) 100%,
+        var(--perf-step) 100%,
+        100% var(--perf-step),
+        100% var(--perf-step);
+    -webkit-mask-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    -webkit-mask-composite: destination-in;
+    mask-image:
+        radial-gradient(circle at calc(var(--perf-step) / 2) 0, transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at calc(var(--perf-step) / 2) 100%, transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at 0 calc(var(--perf-step) / 2), transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px)),
+        radial-gradient(circle at 100% calc(var(--perf-step) / 2), transparent var(--perf-r), #000 calc(var(--perf-r) + 0.5px));
+    mask-size:
+        var(--perf-step) 100%,
+        var(--perf-step) 100%,
+        100% var(--perf-step),
+        100% var(--perf-step);
+    mask-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    mask-composite: intersect;
+}
+
+.luggage-tag-clip {
+    clip-path: polygon(18% 0, 82% 0, 100% 14%, 100% 100%, 0 100%, 0 14%);
+}
+
+.boarding-pass-notches {
+    -webkit-mask-image:
+        radial-gradient(circle at 0 50%, transparent 9px, #000 9.5px),
+        radial-gradient(circle at 100% 50%, transparent 9px, #000 9.5px);
+    -webkit-mask-composite: destination-in;
+    mask-image:
+        radial-gradient(circle at 0 50%, transparent 9px, #000 9.5px),
+        radial-gradient(circle at 100% 50%, transparent 9px, #000 9.5px);
+    mask-composite: intersect;
+}
+
+.airmail-border {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        #722F37 0 12px,
+        #FAF6F0 12px 20px,
+        #2C4A5E 20px 32px,
+        #FAF6F0 32px 40px
+    );
+}
+
+.torn-paper-edge {
+    clip-path: polygon(
+        0% 0%,
+        100% 0%,
+        100% 91%,
+        95% 96%,
+        90% 92%,
+        84% 98%,
+        78% 93%,
+        71% 99%,
+        65% 93%,
+        58% 97%,
+        51% 92%,
+        45% 98%,
+        38% 93%,
+        31% 99%,
+        24% 93%,
+        17% 98%,
+        10% 92%,
+        4% 97%,
+        0% 92%
+    );
+}
+
+.archival-label-notched {
+    -webkit-mask-image:
+        radial-gradient(circle at 0 0, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 100% 0, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 100% 100%, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 0 100%, transparent 7px, #000 7.5px);
+    -webkit-mask-composite: destination-in;
+    mask-image:
+        radial-gradient(circle at 0 0, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 100% 0, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 100% 100%, transparent 7px, #000 7.5px),
+        radial-gradient(circle at 0 100%, transparent 7px, #000 7.5px);
+    mask-composite: intersect;
+}
+
+/* Placeholder for empty editable text in the editor (e.g. an untitled video) */
+.editable-text[data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    opacity: 0.5;
+    font-style: italic;
+    pointer-events: none;
 }

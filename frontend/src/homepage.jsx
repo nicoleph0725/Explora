@@ -1,9 +1,33 @@
 import { useState, useEffect, useCallback } from 'react'
 import Navbar from './navbar'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
-import { getCurrentUser, getJournals, deleteJournal as apiDeleteJournal, createJournal } from './api'
+import {
+  getCurrentUser,
+  getJournals,
+  getJournal,
+  getCachedJournal,
+  isUUID,
+  deleteJournal as apiDeleteJournal,
+  createJournal,
+} from './api'
+import {
+  DeleteIcon,
+  EditIcon,
+  MapPinIcon,
+  PlusIcon,
+  SparkleIcon,
+  StarIcon,
+  ViewJournalIcon,
+  WarningIcon,
+} from './ui/icons'
 
-export default function Homepage({ onLogout, onOpenScrapbook }) {
+export default function Homepage({
+  onLogout,
+  onOpenScrapbook,
+  onViewScrapbook,
+  onPrefetchViewer,
+  onPrefetchEditor,
+}) {
   const [user, setUser] = useState(null)
   const [journals, setJournals] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -51,23 +75,22 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
 
     const initialize = async () => {
       const token = localStorage.getItem('token')
-      if (token) {
-        try {
-          const userData = await getCurrentUser()
-          if (isMounted) {
-            setUser(userData)
-            if (userData?.full_name) {
-              localStorage.setItem('user_full_name', userData.full_name)
-            }
-          }
-        } catch (err) {
-          console.error('Failed to fetch user profile:', err)
-        }
-      }
+      const userPromise = token
+        ? getCurrentUser()
+            .then((userData) => {
+              if (isMounted) {
+                setUser(userData)
+                if (userData?.full_name) {
+                  localStorage.setItem('user_full_name', userData.full_name)
+                }
+              }
+            })
+            .catch((err) => {
+              console.error('Failed to fetch user profile:', err)
+            })
+        : Promise.resolve()
 
-      if (isMounted) {
-        await loadAllJournals()
-      }
+      await Promise.all([userPromise, loadAllJournals()])
     }
 
     initialize()
@@ -80,7 +103,23 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
   const storedName = localStorage.getItem('user_full_name')
   const fullName = user?.full_name || storedName || (user?.email ? user.email : null)
 
-  const handleOpenExisting = (scrapbook) => {
+  const handlePrefetchJournal = useCallback((scrapbook) => {
+    const id = scrapbook?.id
+    if (isUUID(id) && !getCachedJournal(id)) {
+      getJournal(id).catch(() => {})
+    }
+  }, [])
+
+  const handleViewExisting = (scrapbook) => {
+    if (onViewScrapbook) {
+      onViewScrapbook(scrapbook)
+    } else if (onOpenScrapbook) {
+      onOpenScrapbook(scrapbook)
+    }
+  }
+
+  const handleEditExisting = (scrapbook, e) => {
+    e?.stopPropagation()
     if (onOpenScrapbook) {
       onOpenScrapbook(scrapbook)
     }
@@ -145,8 +184,9 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
         <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-dashed border-beige-dark">
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-parchment border border-beige-dark text-xs font-mono text-terracotta shadow-2xs">
-                <span>📍 Explorer Dashboard</span>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-parchment border border-beige-dark text-xs font-mono text-terracotta shadow-2xs">
+                <MapPinIcon size={13} weight="duotone" />
+                <span>Explorer Dashboard</span>
               </div>
 
               {fullName && (
@@ -160,8 +200,9 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
             </div>
 
             {fullName && (
-              <p className="font-handwriting text-2xl sm:text-3xl text-terracotta font-bold mb-1">
-                Welcome back, {fullName}! 👋
+              <p className="font-handwriting text-2xl sm:text-3xl text-terracotta font-bold mb-1 inline-flex items-center gap-1.5">
+                <span>Welcome back, {fullName}!</span>
+                <SparkleIcon size={22} weight="duotone" />
               </p>
             )}
 
@@ -177,7 +218,7 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
             onClick={handleCreateNew}
             className="self-start md:self-auto h-11 px-6 rounded-full bg-maroon hover:bg-maroon-dark text-white font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer flex items-center gap-2 border border-maroon-dark transform hover:-translate-y-0.5 active:translate-y-0"
           >
-            <span className="text-gold font-mono text-base">+</span>
+            <PlusIcon size={16} weight="bold" className="text-gold" />
             <span>New Scrapbook</span>
           </button>
         </div>
@@ -185,7 +226,7 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
         {/* Main Content: Error Message, Loading Spinner, or Journals Grid */}
         {errorMessage ? (
           <div className="py-20 flex flex-col items-center justify-center text-center bg-parchment/60 rounded-xl border border-dashed border-red-300 p-8 shadow-xs">
-            <div className="text-4xl mb-3">📡</div>
+            <WarningIcon size={40} weight="duotone" className="text-terracotta mb-3" />
             <h3 className="font-serif font-bold text-xl text-maroon-dark mb-1">
               {errorMessage}
             </h3>
@@ -220,7 +261,11 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
               return (
                 <div
                   key={scrapbook.id || idx}
-                  onClick={() => handleOpenExisting(scrapbook)}
+                  onClick={() => handleViewExisting(scrapbook)}
+                  onMouseEnter={() => {
+                    onPrefetchViewer?.()
+                    handlePrefetchJournal(scrapbook)
+                  }}
                   className={`polaroid-card bg-parchment rounded-xl shadow-md hover:shadow-xl border border-beige-dark p-4 relative group cursor-pointer transform hover:-translate-y-1 transition-all duration-300 ${
                     idx % 2 === 1 ? 'rotate-[1deg]' : 'rotate-[-1deg]'
                   }`}
@@ -233,17 +278,21 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
 
                   {/* Delete Button */}
                   <button
+                    type="button"
                     onClick={(e) => handleDeleteJournal(scrapbook.id, e)}
+                    aria-label={`Delete ${scrapbook.title || 'journal'}`}
                     className="absolute top-3 right-3 z-20 w-7 h-7 rounded-full bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-xs cursor-pointer"
                     title="Delete Journal"
                   >
-                    🗑️
+                    <DeleteIcon size={14} weight="bold" />
                   </button>
 
                   <div className="relative aspect-4/3 rounded-lg overflow-hidden bg-stone-200 mb-3">
                     <img
                       src={coverImg}
                       alt={scrapbook.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       style={{ objectPosition: 'center 30%' }}
                     />
@@ -251,8 +300,9 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
                       {pageCount} {pageCount === 1 ? 'PAGE' : 'PAGES'}
                     </span>
 
-                    <span className="absolute bottom-2 left-2 bg-sage/90 text-white font-mono text-[9px] px-2 py-0.5 rounded shadow-xs">
-                      ★ MY SCRAPBOOK
+                    <span className="absolute bottom-2 left-2 bg-sage/90 text-white font-mono text-[9px] px-2 py-0.5 rounded shadow-xs inline-flex items-center gap-1">
+                      <StarIcon size={10} weight="fill" />
+                      <span>MY SCRAPBOOK</span>
                     </span>
                   </div>
 
@@ -275,9 +325,33 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
                     "{scrapbook.description || 'Memories, photos and adventures captured across the world.'}"
                   </p>
 
-                  <div className="mt-3 pt-3 border-t border-dashed border-beige-dark flex items-center justify-between text-xs font-mono text-terracotta group-hover:text-maroon font-semibold">
-                    <span>Open Scrapbook</span>
-                    <span className="group-hover:translate-x-1 transition-transform">→</span>
+                  <div className="mt-3 pt-3 border-t border-dashed border-beige-dark flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onMouseEnter={onPrefetchViewer}
+                      onFocus={onPrefetchViewer}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleViewExisting(scrapbook)
+                      }}
+                      aria-label={`View ${scrapbook.title || 'journal'}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-maroon hover:text-terracotta cursor-pointer"
+                    >
+                      <ViewJournalIcon size={15} weight="duotone" />
+                      <span>View Journal</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onMouseEnter={onPrefetchEditor}
+                      onFocus={onPrefetchEditor}
+                      onClick={(e) => handleEditExisting(scrapbook, e)}
+                      aria-label={`Edit ${scrapbook.title || 'journal'}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-beige-medium hover:bg-maroon hover:text-white text-maroon-dark text-xs font-mono font-semibold transition-colors cursor-pointer"
+                    >
+                      <EditIcon size={13} weight="bold" />
+                      <span>Edit</span>
+                    </button>
                   </div>
                 </div>
               )
@@ -289,7 +363,7 @@ export default function Homepage({ onLogout, onOpenScrapbook }) {
               className="border-2 border-dashed border-beige-dark rounded-xl p-8 flex flex-col items-center justify-center text-center bg-parchment/50 hover:bg-parchment hover:border-terracotta transition-all duration-200 cursor-pointer min-h-[280px] group"
             >
               <div className="w-12 h-12 rounded-full bg-beige-medium group-hover:bg-terracotta/10 flex items-center justify-center text-terracotta text-xl mb-3 shadow-xs font-bold transition-transform group-hover:scale-110">
-                +
+                <PlusIcon size={20} weight="bold" />
               </div>
               <h4 className="font-serif font-bold text-maroon-dark text-base group-hover:text-terracotta transition-colors">
                 Create New Journal

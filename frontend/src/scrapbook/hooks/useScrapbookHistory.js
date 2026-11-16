@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from 'react'
  * Manages synchronous 50-step undo/redo history for scrapbook pages.
  */
 export function useScrapbookHistory({ initialPages, pagesRef, setPages, setSelectedElementId }) {
-  const historyRef = useRef([JSON.parse(JSON.stringify(initialPages))])
+  const historyRef = useRef([structuredClone(initialPages)])
   const historyIndexRef = useRef(0)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
@@ -27,7 +27,7 @@ export function useScrapbookHistory({ initialPages, pagesRef, setPages, setSelec
 
       // Truncate any redo steps ahead
       const trimmed = currentHistory.slice(0, currentIndex + 1)
-      trimmed.push(JSON.parse(serializedNew))
+      trimmed.push(structuredClone(newPages))
 
       // Keep at most 50 steps
       if (trimmed.length > 50) {
@@ -44,7 +44,7 @@ export function useScrapbookHistory({ initialPages, pagesRef, setPages, setSelec
   const handleUndo = useCallback(() => {
     if (historyIndexRef.current <= 0) return
     historyIndexRef.current -= 1
-    const targetState = JSON.parse(JSON.stringify(historyRef.current[historyIndexRef.current]))
+    const targetState = structuredClone(historyRef.current[historyIndexRef.current])
     pagesRef.current = targetState
     setPages(targetState)
     setSelectedElementId(null)
@@ -54,7 +54,7 @@ export function useScrapbookHistory({ initialPages, pagesRef, setPages, setSelec
   const handleRedo = useCallback(() => {
     if (historyIndexRef.current >= historyRef.current.length - 1) return
     historyIndexRef.current += 1
-    const targetState = JSON.parse(JSON.stringify(historyRef.current[historyIndexRef.current]))
+    const targetState = structuredClone(historyRef.current[historyIndexRef.current])
     pagesRef.current = targetState
     setPages(targetState)
     setSelectedElementId(null)
@@ -70,3 +70,4 @@ export function useScrapbookHistory({ initialPages, pagesRef, setPages, setSelec
     pagesBeforeTransformRef,
   }
 }
+

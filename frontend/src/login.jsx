@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
-import { loginUser, signUpUser } from './api'
+import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY } from './api'
+import { WarningIcon } from './ui/icons'
 
 export default function LoginPage({ onLogin }) {
   const [isSignUp, setIsSignUp] = useState(true)
@@ -27,21 +28,13 @@ export default function LoginPage({ onLogin }) {
       }
 
       if (data?.access_token) {
-        localStorage.setItem('token', data.access_token)
+        localStorage.setItem(TOKEN_KEY, data.access_token)
         if (onLogin) {
           onLogin()
         }
       }
     } catch (err) {
-      console.error('Authentication error:', err)
-      const detail = err.response?.data?.detail
-      if (typeof detail === 'string') {
-        setError(detail)
-      } else if (Array.isArray(detail)) {
-        setError(detail.map((d) => d.msg).join(', '))
-      } else {
-        setError('Authentication failed. Make sure your backend server is running.')
-      }
+      setError(getErrorMessage(err, 'Authentication failed. Make sure your backend server is running.'))
     } finally {
       setLoading(false)
     }
@@ -102,7 +95,7 @@ export default function LoginPage({ onLogin }) {
           </h1>
 
           <p className="text-stone-600 text-base sm:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed mb-8 font-sans">
-            Pin polaroids, embed video memories, and write notes to make your jounrey's truly unforgettable
+            Pin polaroids, embed video memories, and write notes to make your journeys truly unforgettable
           </p>
 
           {/* Scrapbook Visual Feature Card (Hero Collage Preview) */}
@@ -119,6 +112,7 @@ export default function LoginPage({ onLogin }) {
                 <img 
                   src={scrapbookCover} 
                   alt="Scrapbook Journal Flatlay" 
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
                 
@@ -184,7 +178,7 @@ export default function LoginPage({ onLogin }) {
             <form onSubmit={handleSubmit} className="space-y-4 font-sans">
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2 shadow-xs">
-                  <span>⚠️</span>
+                  <WarningIcon size={16} weight="bold" className="shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -226,6 +220,7 @@ export default function LoginPage({ onLogin }) {
                 <input
                   type="password"
                   required
+                  minLength={isSignUp ? 8 : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"

@@ -78,22 +78,29 @@ class Page(SQLModel, table=True):
 
 
 # ==========================================
-# 4. MEDIA ASSET MODEL (For Photo/Video Storage)
+# 4. MEDIA ASSET MODEL (Photos & videos in Supabase Storage)
 # ==========================================
+# The file itself lives in object storage (uploaded straight from the browser
+# via a signed URL); this row only records where it is and what it is.
 class MediaAsset(SQLModel, table=True):
     __tablename__ = "media_assets"
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="users.id", index=True)
     journal_id: Optional[uuid.UUID] = Field(foreign_key="journals.id", default=None, index=True)
-    
-    file_url: str
+
+    storage_path: str = Field(unique=True)  # e.g. "pictures/<user_id>/<uuid>.jpg"
+    file_url: str  # public URL of storage_path
     file_type: str  # "image" or "video"
     mime_type: str  # e.g., "image/jpeg", "video/mp4"
     file_size: int  # File size in bytes
-    thumbnail_url: Optional[str] = None
     width: Optional[int] = None
     height: Optional[int] = None
+    duration_seconds: Optional[float] = None  # videos only
+
+    # Poster image shown for videos (chosen frame or custom upload)
+    thumbnail_path: Optional[str] = None
+    thumbnail_url: Optional[str] = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

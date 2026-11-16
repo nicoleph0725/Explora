@@ -22,17 +22,30 @@ export function useElementTransform({
   const [transformState, setTransformState] = useState(null)
   const animFrameRef = useRef(null)
 
-  // Helper to bring clicked element to the top layer
+  // Helper to bring clicked element to the top layer (no-op if already on top)
   const bringElementToTop = useCallback(
     (elId) => {
       const curPages = pagesRef.current
       const curActivePage = curPages[activePageIndex] || curPages[0]
-      const maxZ = (curActivePage?.elements || []).reduce(
-        (acc, item) => Math.max(acc, item.zIndex || 1),
-        1
-      )
-      const newZ = maxZ + 1
+      const elements = curActivePage?.elements || []
+      const target = elements.find((item) => item.id === elId)
+      if (!target) return
 
+      let maxZ = 1
+      let countAtMax = 0
+      for (let i = 0; i < elements.length; i++) {
+        const z = elements[i].zIndex || 1
+        if (z > maxZ) {
+          maxZ = z
+          countAtMax = 1
+        } else if (z === maxZ) {
+          countAtMax++
+        }
+      }
+
+      if ((target.zIndex || 1) === maxZ && countAtMax === 1) return
+
+      const newZ = maxZ + 1
       const updated = curPages.map((pg, pIdx) => {
         if (pIdx !== activePageIndex) return pg
         return {
@@ -58,7 +71,7 @@ export function useElementTransform({
       setSelectedElementId(el.id)
 
       if (shouldDrag) {
-        pagesBeforeTransformRef.current = JSON.parse(JSON.stringify(pagesRef.current))
+        pagesBeforeTransformRef.current = pagesRef.current
         setTransformState({
           type: 'move',
           id: el.id,
@@ -79,7 +92,7 @@ export function useElementTransform({
       const domEl = targetEl?.current || targetEl
       if (!domEl) return
 
-      pagesBeforeTransformRef.current = JSON.parse(JSON.stringify(pagesRef.current))
+      pagesBeforeTransformRef.current = pagesRef.current
       bringElementToTop(el.id)
 
       const rect = domEl.getBoundingClientRect()
@@ -107,7 +120,7 @@ export function useElementTransform({
       const domEl = targetEl?.current || targetEl
       if (!domEl) return
 
-      pagesBeforeTransformRef.current = JSON.parse(JSON.stringify(pagesRef.current))
+      pagesBeforeTransformRef.current = pagesRef.current
       bringElementToTop(el.id)
 
       const resizeData = calculateResizeInit({
@@ -230,9 +243,7 @@ export function useElementTransform({
 
       // Push final state to history if modified
       if (pagesBeforeTransformRef.current) {
-        const before = JSON.stringify(pagesBeforeTransformRef.current)
-        const current = JSON.stringify(pagesRef.current)
-        if (before !== current) {
+        if (pagesBeforeTransformRef.current !== pagesRef.current) {
           pushHistory(pagesRef.current)
         }
         pagesBeforeTransformRef.current = null
@@ -267,3 +278,4 @@ export function useElementTransform({
     handleStartResize,
   }
 }
+

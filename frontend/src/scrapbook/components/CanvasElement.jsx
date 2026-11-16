@@ -1,4 +1,7 @@
-import { useRef } from 'react'
+import { memo, useCallback, useRef } from 'react'
+import { CloseIcon } from '../../ui/icons'
+import ElementContent from '../elements/ElementContent'
+import { getElementBoxStyle } from '../elements/elementBox'
 
 // Helper to compute directional cursor based on handle position and current element rotation
 function getRotatedCursor(handle, rotation = 0) {
@@ -26,31 +29,44 @@ function getRotatedCursor(handle, rotation = 0) {
   return 'nwse-resize'
 }
 
-export default function CanvasElement({
+const CORNER_HANDLES = [
+  { id: 'nw', className: '-top-2 -left-2' },
+  { id: 'ne', className: '-top-2 -right-2' },
+  { id: 'se', className: '-bottom-2 -right-2' },
+  { id: 'sw', className: '-bottom-2 -left-2' },
+]
+
+function CanvasElement({
   el,
   isSelected,
   isInteracting,
   interactionType,
-  onMouseDown,
+  onStartMove,
   onStartResize,
   onStartRotate,
-  onUpdate,
-  onDelete,
+  onUpdateElement,
+  onDeleteElement,
 }) {
   const elementRef = useRef(null)
+  const elId = el.id
 
   const rotation = el.rotation || 0
   const isMoving = isInteracting && interactionType === 'move'
   const isRotating = isInteracting && interactionType === 'rotate'
-
-  const cornerHandles = [
-    { id: 'nw', className: '-top-2 -left-2' },
-    { id: 'ne', className: '-top-2 -right-2' },
-    { id: 'se', className: '-bottom-2 -right-2' },
-    { id: 'sw', className: '-bottom-2 -left-2' },
-  ]
-
   const isTextElement = el.type === 'text'
+
+  const handleUpdate = useCallback(
+    (updates) => onUpdateElement?.(updates, elId),
+    [onUpdateElement, elId]
+  )
+
+  const handleDelete = useCallback(
+    (e) => {
+      e.stopPropagation()
+      onDeleteElement?.(elId)
+    },
+    [onDeleteElement, elId]
+  )
 
   return (
     <div
@@ -58,22 +74,16 @@ export default function CanvasElement({
       tabIndex={-1}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => {
-        if (isTextElement) {
-          onMouseDown && onMouseDown(e, el, elementRef, false)
-        } else {
-          onMouseDown && onMouseDown(e, el, elementRef, true)
-        }
+        e.stopPropagation()
+        // Pressing on editable text (captions, titles, stamp text) selects the
+        // element and places the cursor; dragging only starts elsewhere
+        const onText = isTextElement || e.target.closest('[data-editable-text]')
+        onStartMove?.(e, el, !onText)
       }}
       style={{
-        position: 'absolute',
-        left: `${el.x}px`,
-        top: `${el.y}px`,
-        width: el.width ? `${el.width}px` : 'auto',
-        height: el.height ? `${el.height}px` : 'auto',
-        transform: `rotate(${rotation}deg)`,
-        transformOrigin: 'center center',
-        zIndex: el.zIndex || 1,
+        ...getElementBoxStyle(el),
         cursor: isMoving ? 'grabbing' : isTextElement ? 'text' : 'grab',
+        willChange: isInteracting ? 'transform, left, top, width, height' : undefined,
       }}
       className={`group select-none ${
         isSelected ? 'z-40' : ''
@@ -84,7 +94,7 @@ export default function CanvasElement({
         <div
           onMouseDown={(e) => {
             e.stopPropagation()
-            onMouseDown && onMouseDown(e, el, elementRef, true)
+            onStartMove?.(e, el, true)
           }}
           className="absolute -inset-1.5 border-2 border-maroon/90 rounded-sm z-30 ring-1 ring-gold/40 shadow-xs cursor-move hover:border-gold transition-colors"
           title="Drag outline to move"
@@ -103,7 +113,7 @@ export default function CanvasElement({
           <div
             onMouseDown={(e) => {
               e.stopPropagation()
-              onStartRotate && onStartRotate(e, el, elementRef.current)
+              onStartRotate?.(e, el, elementRef.current)
             }}
             style={{ cursor: isRotating ? 'grabbing' : 'grab' }}
             className={`absolute left-1/2 -top-9 -translate-x-1/2 w-6 h-6 rounded-full bg-white border-2 border-maroon text-maroon shadow-md flex items-center justify-center hover:bg-maroon hover:text-gold hover:scale-115 transition-transform z-50 ${
@@ -123,7 +133,7 @@ export default function CanvasElement({
 
       {/* ================= 4 CORNER RESIZE HANDLES (LOCKED RATIO) ================= */}
       {isSelected &&
-        cornerHandles.map((h) => {
+        CORNER_HANDLES.map((h) => {
           const cursor = getRotatedCursor(h.id, rotation)
           return (
             <div
@@ -148,171 +158,18 @@ export default function CanvasElement({
           onMouseDown={(e) => {
             e.stopPropagation()
           }}
-          onClick={(e) => {
-            e.stopPropagation()
-            onDelete && onDelete()
-          }}
+          onClick={handleDelete}
           className="absolute -top-2.5 -right-2.5 w-5 h-5 rounded-full bg-maroon text-white text-[10px] font-bold shadow-md hover:bg-red-600 hover:scale-110 transition-transform flex items-center justify-center cursor-pointer z-50 border border-white"
           title="Delete element"
         >
-          ✕
+          <CloseIcon size={11} weight="bold" />
         </button>
       )}
 
-      {/* ================= 1. TEXT ELEMENT ================= */}
-      {el.type === 'text' && (
-        <div
-          style={{
-            fontFamily: el.fontFamily || 'Caveat',
-            fontSize: `${el.fontSize || 22}px`,
-            color: el.color || '#4A1B21',
-            fontWeight: el.fontWeight || 'normal',
-            fontStyle: el.fontStyle || 'normal',
-            textAlign: el.textAlign || 'left',
-          }}
-          className="p-1 outline-none leading-snug break-words select-text w-full h-full"
-          contentEditable
-          suppressContentEditableWarning
-          onBlur={(e) => onUpdate({ text: e.currentTarget.textContent })}
-        >
-          {el.text}
-        </div>
-      )}
-
-      {/* ================= 2. POLAROID ELEMENT ================= */}
-      {el.type === 'polaroid' && (
-        <div
-          className="polaroid-card bg-white p-2.5 pb-4 shadow-xl border border-stone-200 w-full h-full flex flex-col justify-between"
-        >
-          {/* Mini decorative tape strip on top of polaroid */}
-          <div className="w-16 h-4 washi-tape absolute -top-2 left-1/2 -translate-x-1/2 rotate-[-2deg] z-10 pointer-events-none"></div>
-
-          <div className="relative aspect-4/3 rounded-xs overflow-hidden bg-stone-100 mb-2 pointer-events-none flex-1">
-            <img
-              src={el.imageUrl}
-              alt={el.caption || 'Polaroid'}
-              className="w-full h-full object-cover pointer-events-none select-none"
-              draggable={false}
-            />
-          </div>
-
-          <div
-            style={{ fontFamily: el.fontFamily || 'Caveat' }}
-            className="text-center text-stone-800 text-base font-semibold leading-tight px-1 outline-none select-text shrink-0"
-            contentEditable
-            suppressContentEditableWarning
-            onBlur={(e) => onUpdate({ caption: e.currentTarget.textContent })}
-          >
-            {el.caption}
-          </div>
-        </div>
-      )}
-
-      {/* ================= 3. STAMP ELEMENT ================= */}
-      {el.type === 'stamp' && (
-        <div
-          style={{
-            borderColor: el.color || '#587B66',
-            color: el.color || '#587B66',
-          }}
-          className={`border-2 border-dashed font-mono uppercase select-none flex flex-col items-center justify-center p-2 text-center text-[10px] tracking-wider font-bold shadow-xs w-full h-full ${
-            el.shape === 'circle'
-              ? 'rounded-full'
-              : el.shape === 'oval'
-              ? 'rounded-3xl'
-              : 'rounded-md'
-          }`}
-        >
-          <span className="text-[12px] mb-0.5">★ ★ ★</span>
-          <span className="whitespace-pre-line leading-tight">{el.text}</span>
-        </div>
-      )}
-
-      {/* ================= 4. BADGE / DOODLE ELEMENT ================= */}
-      {el.type === 'badge' && (
-        <div
-          style={{
-            backgroundColor: el.bgColor || '#FAF6F0',
-          }}
-          className="px-3 py-1.5 rounded-full border border-beige-dark shadow-md flex items-center justify-center gap-2 select-none w-full h-full"
-        >
-          <span className="text-xl leading-none">{el.emoji}</span>
-          <span
-            style={{ color: el.color || '#722F37' }}
-            className="font-mono text-xs font-bold tracking-tight truncate"
-          >
-            {el.label}
-          </span>
-        </div>
-      )}
-
-      {/* ================= 5. WASHI TAPE STRIP ELEMENT ================= */}
-      {el.type === 'tape' && (
-        <div
-          style={{
-            backgroundColor: el.color || 'rgba(217, 107, 67, 0.75)',
-          }}
-          className="washi-tape rounded-2xs shadow-sm w-full h-full"
-        ></div>
-      )}
-
-      {/* ================= 6. STICKY NOTE ELEMENT ================= */}
-      {el.type === 'sticky-note' && (
-        <div
-          style={{
-            backgroundColor: el.bgColor || '#FFFBEB',
-            color: el.color || '#78350F',
-            fontFamily: el.fontFamily || 'Caveat',
-          }}
-          className="p-3 rounded-sm shadow-md border border-amber-200/60 leading-tight flex flex-col w-full h-full"
-        >
-          <div className="w-10 h-3 washi-tape absolute -top-1.5 left-1/2 -translate-x-1/2 pointer-events-none"></div>
-          <div
-            className="outline-none text-base font-semibold pt-1 flex-1 select-text"
-            contentEditable
-            suppressContentEditableWarning
-            onBlur={(e) => onUpdate({ text: e.currentTarget.textContent })}
-          >
-            {el.text}
-          </div>
-        </div>
-      )}
-
-      {/* ================= 7. TICKET STUB ELEMENT ================= */}
-      {el.type === 'ticket' && (
-        <div
-          style={{
-            backgroundColor: el.bgColor || '#FAF6F0',
-            borderColor: el.borderColor || '#E6D8C9',
-            color: el.textColor || '#4A1B21',
-          }}
-          className="p-3 rounded border-2 border-dashed shadow-md font-mono text-[11px] leading-tight w-full h-full"
-        >
-          <div
-            className="outline-none font-bold select-text"
-            contentEditable
-            suppressContentEditableWarning
-            onBlur={(e) => onUpdate({ text: e.currentTarget.textContent })}
-          >
-            {el.text}
-          </div>
-        </div>
-      )}
-
-      {/* ================= 8. WAX SEAL ELEMENT ================= */}
-      {el.type === 'wax-seal' && (
-        <div
-          style={{
-            backgroundColor: el.bgColor || '#722F37',
-            borderColor: el.borderColor || '#4A1B21',
-            color: el.textColor || '#C5A880',
-            fontSize: `${Math.max(10, Math.round((el.width || 48) * 0.28))}px`,
-          }}
-          className="rounded-full border-4 shadow-lg flex items-center justify-center font-serif font-bold select-none w-full h-full"
-        >
-          ✦ E ✦
-        </div>
-      )}
+      <ElementContent el={el} editable onUpdate={handleUpdate} />
     </div>
   )
 }
+
+export default memo(CanvasElement)
+

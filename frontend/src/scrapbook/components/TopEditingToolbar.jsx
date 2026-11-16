@@ -1,9 +1,32 @@
-export default function TopEditingToolbar({
+import { memo } from 'react'
+import {
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  BackIcon,
+  DeleteIcon,
+  EditIcon,
+  ExportIcon,
+  LayerDownIcon,
+  LayerUpIcon,
+  PaletteIcon,
+  PlusIcon,
+  RedoIcon,
+  UndoIcon,
+  ViewJournalIcon,
+  ZoomIcon,
+} from '../../ui/icons'
+import MediaActions from './MediaActions'
+
+const SAVE_STATUS_LABEL = { saving: 'Saving…', error: 'Not saved, retrying on next edit', saved: 'All changes saved' }
+
+function TopEditingToolbar({
   scrapbookTitle,
   setScrapbookTitle,
   isEditingTitle,
   setIsEditingTitle,
   onBack,
+  onViewJournal,
   saveStatus,
   selectedElement,
   updateSelectedElement,
@@ -19,6 +42,9 @@ export default function TopEditingToolbar({
   onRedo,
   canUndo,
   canRedo,
+  onSetCover,
+  onChooseThumbnail,
+  coverNotice,
 }) {
   return (
     <header className="bg-beige-light border-b border-beige-dark shadow-xs z-30 shrink-0">
@@ -30,7 +56,7 @@ export default function TopEditingToolbar({
             onClick={onBack}
             className="px-3 py-1.5 rounded-lg bg-beige-medium hover:bg-beige-dark text-maroon-dark font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
           >
-            <span>←</span>
+            <BackIcon size={14} weight="bold" />
             <span>Back to Journals</span>
           </button>
 
@@ -56,7 +82,7 @@ export default function TopEditingToolbar({
                 title="Click to rename"
               >
                 <span>{scrapbookTitle}</span>
-                <span className="text-[10px] text-stone-400 group-hover:text-stone-700">✎</span>
+                <EditIcon size={13} className="text-stone-400 group-hover:text-stone-700" />
               </button>
             )}
           </div>
@@ -75,7 +101,7 @@ export default function TopEditingToolbar({
               }`}
               title="Undo (Ctrl+Z)"
             >
-              <span className="text-sm font-bold">↶</span>
+              <UndoIcon size={14} weight="bold" />
               <span className="hidden sm:inline">Undo</span>
             </button>
             <button
@@ -88,7 +114,7 @@ export default function TopEditingToolbar({
               }`}
               title="Redo (Ctrl+Y or Ctrl+Shift+Z)"
             >
-              <span className="text-sm font-bold">↷</span>
+              <RedoIcon size={14} weight="bold" />
               <span className="hidden sm:inline">Redo</span>
             </button>
           </div>
@@ -106,20 +132,26 @@ export default function TopEditingToolbar({
                   : 'bg-emerald-600'
               }`}
             ></span>
-            <span>
-              {saveStatus === 'saving'
-                ? 'Saving to DB...'
-                : saveStatus === 'error'
-                ? 'Offline (Cached)'
-                : 'Saved to DB'}
-            </span>
+            <span>{coverNotice || SAVE_STATUS_LABEL[saveStatus]}</span>
           </div>
+
+          {onViewJournal && (
+            <button
+              type="button"
+              onClick={onViewJournal}
+              aria-label="View journal"
+              className="px-3 py-1.5 rounded-md bg-beige-medium hover:bg-beige-dark text-maroon-dark border border-beige-dark text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+            >
+              <ViewJournalIcon size={15} weight="duotone" />
+              <span className="hidden sm:inline">View Journal</span>
+            </button>
+          )}
 
           <button
             onClick={() => alert('Exporting your travel scrapbook to high-res album PDF!')}
             className="px-3 py-1.5 rounded-md bg-maroon hover:bg-maroon-dark text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
           >
-            <span>📥</span>
+            <ExportIcon size={15} weight="bold" />
             <span className="hidden sm:inline">Export Album</span>
           </button>
         </div>
@@ -206,18 +238,22 @@ export default function TopEditingToolbar({
 
           {/* Alignments */}
           <div className="flex items-center bg-parchment rounded-md border border-beige-dark shadow-2xs h-8 p-0.5">
-            {['left', 'center', 'right'].map((align) => (
+            {[
+              { align: 'left', Icon: AlignLeftIcon },
+              { align: 'center', Icon: AlignCenterIcon },
+              { align: 'right', Icon: AlignRightIcon },
+            ].map(({ align, Icon }) => (
               <button
                 key={align}
                 onClick={() => updateSelectedElement({ textAlign: align })}
-                className={`px-2 h-full rounded text-[11px] font-mono cursor-pointer uppercase ${
+                className={`px-2 h-full rounded flex items-center justify-center cursor-pointer ${
                   (selectedElement?.textAlign || 'left') === align
                     ? 'bg-maroon text-white font-bold'
                     : 'text-stone-600 hover:bg-beige-medium'
                 }`}
                 title={`Align ${align}`}
               >
-                {align === 'left' ? '⫷' : align === 'center' ? '≡' : '⫸'}
+                <Icon size={14} weight="bold" />
               </button>
             ))}
           </div>
@@ -250,10 +286,10 @@ export default function TopEditingToolbar({
 
             {/* Custom Color Input */}
             <label
-              className="w-6 h-6 rounded-full border border-dashed border-stone-400 flex items-center justify-center cursor-pointer bg-white text-[9px] hover:border-maroon"
+              className="w-6 h-6 rounded-full border border-dashed border-stone-400 flex items-center justify-center cursor-pointer bg-white text-maroon hover:border-maroon"
               title="Custom Color Picker"
             >
-              🎨
+              <PaletteIcon size={13} weight="bold" />
               <input
                 type="color"
                 value={selectedElement?.color || '#722F37'}
@@ -329,7 +365,8 @@ export default function TopEditingToolbar({
             className="h-8 px-3 rounded-md bg-parchment hover:bg-beige-medium border border-beige-dark text-xs font-semibold text-maroon flex items-center gap-1 cursor-pointer shadow-2xs"
             title="Add text box"
           >
-            <span>+ Text</span>
+            <PlusIcon size={12} weight="bold" />
+            <span>Text</span>
           </button>
 
           {selectedElement && (
@@ -343,10 +380,10 @@ export default function TopEditingToolbar({
                       rotation: (((((selectedElement.rotation || 0) - 15) % 360) + 540) % 360) - 180,
                     })
                   }
-                  className="w-6 h-6 flex items-center justify-center text-xs font-mono text-stone-600 hover:text-maroon hover:bg-beige-medium rounded cursor-pointer"
+                  className="w-6 h-6 flex items-center justify-center text-stone-600 hover:text-maroon hover:bg-beige-medium rounded cursor-pointer"
                   title="Rotate -15°"
                 >
-                  ↺
+                  <UndoIcon size={13} weight="bold" />
                 </button>
                 <button
                   onClick={() => updateSelectedElement({ rotation: 0 })}
@@ -361,34 +398,36 @@ export default function TopEditingToolbar({
                       rotation: (((((selectedElement.rotation || 0) + 15) % 360) + 540) % 360) - 180,
                     })
                   }
-                  className="w-6 h-6 flex items-center justify-center text-xs font-mono text-stone-600 hover:text-maroon hover:bg-beige-medium rounded cursor-pointer"
+                  className="w-6 h-6 flex items-center justify-center text-stone-600 hover:text-maroon hover:bg-beige-medium rounded cursor-pointer"
                   title="Rotate +15°"
                 >
-                  ↻
+                  <RedoIcon size={13} weight="bold" />
                 </button>
               </div>
+
+              <MediaActions element={selectedElement} onSetCover={onSetCover} onChooseThumbnail={onChooseThumbnail} />
 
               {/* Layer Controls */}
               <button
                 onClick={() => changeLayer('up')}
-                className="h-8 w-8 rounded-md bg-parchment hover:bg-beige-medium border border-beige-dark text-xs font-mono text-stone-700 flex items-center justify-center cursor-pointer shadow-2xs"
+                className="h-8 w-8 rounded-md bg-parchment hover:bg-beige-medium border border-beige-dark text-stone-700 flex items-center justify-center cursor-pointer shadow-2xs"
                 title="Bring Forward"
               >
-                ▲
+                <LayerUpIcon size={14} weight="bold" />
               </button>
               <button
                 onClick={() => changeLayer('down')}
-                className="h-8 w-8 rounded-md bg-parchment hover:bg-beige-medium border border-beige-dark text-xs font-mono text-stone-700 flex items-center justify-center cursor-pointer shadow-2xs"
+                className="h-8 w-8 rounded-md bg-parchment hover:bg-beige-medium border border-beige-dark text-stone-700 flex items-center justify-center cursor-pointer shadow-2xs"
                 title="Send Backward"
               >
-                ▼
+                <LayerDownIcon size={14} weight="bold" />
               </button>
               <button
                 onClick={deleteSelectedElement}
                 className="h-8 px-2.5 rounded-md bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-1 cursor-pointer shadow-2xs"
                 title="Delete element"
               >
-                <span>🗑️</span>
+                <DeleteIcon size={14} weight="bold" />
                 <span className="hidden sm:inline">Delete</span>
               </button>
             </>
@@ -396,7 +435,7 @@ export default function TopEditingToolbar({
 
           {/* Zoom dropdown */}
           <div className="flex items-center bg-parchment rounded-md border border-beige-dark px-2 h-8 shadow-2xs">
-            <span className="text-[11px] font-mono text-stone-600 mr-1">🔍</span>
+            <ZoomIcon size={14} weight="bold" className="text-stone-600 mr-1" />
             <select
               value={zoomLevel}
               onChange={(e) => setZoomLevel(Number(e.target.value))}
@@ -413,3 +452,6 @@ export default function TopEditingToolbar({
     </header>
   )
 }
+
+export default memo(TopEditingToolbar)
+

@@ -29,21 +29,29 @@ if (typeof window !== 'undefined' && import.meta.env?.DEV) {
 }
 
 /**
- * Manages debounced (700ms) synchronization of scrapbook pages and title
- * to both browser localStorage and the backend database.
+ * Debounced (700ms) sync of the scrapbook's pages and title to the backend.
+ *
+ * - A journal without a backend id is created exactly once, even if more edits
+ *   arrive while the create request is in flight; later saves wait for it.
+ * - Failures (including an expired login) surface as saveStatus 'error'; the
+ *   API client logs the user out on 401, so edits are never silently dropped.
  */
-export function useScrapbookAutosave({
-  pages,
-  scrapbookTitle,
-  journalId,
-  setJournalId,
-  scrapbook,
-}) {
+export function useScrapbookAutosave({ pages, scrapbookTitle, journalId, setJournalId, scrapbook }) {
   const [saveStatus, setSaveStatus] = useState('saved') // 'saved' | 'saving' | 'error'
   const isInitialMount = useRef(true)
 
+  // Refs so the debounced save always sees the latest values without
+  // re-triggering the effect (e.g. when the new journal id arrives).
+  const journalIdRef = useRef(journalId)
+  const pendingCreateRef = useRef(null)
+  const scrapbookRef = useRef(scrapbook)
+  const dirtyFlushRef = useRef(null)
   useEffect(() => {
-    // Skip autosaving on initial mount
+    journalIdRef.current = journalId
+    scrapbookRef.current = scrapbook
+  })
+
+  useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false
       return
@@ -52,59 +60,62 @@ export function useScrapbookAutosave({
     autosaveStats.edits++
     setSaveStatus('saving')
 
+    const persist = async (snapshot) => {
+      if (isUUID(journalIdRef.current)) {
+        return saveJournalPages(journalIdRef.current, snapshot)
+      }
+      if (pendingCreateRef.current) {
+        // A create is already in flight: wait for its id, then save on top of it
+        const id = await pendingCreateRef.current
+        return saveJournalPages(id, snapshot)
+      }
+      const meta = scrapbookRef.current
+      pendingCreateRef.current = createJournal({
+        ...snapshot,
+        destination: meta?.destination || 'My Destination',
+        description: meta?.description || 'Travel scrapbook journal',
+        cover_image_url: meta?.cover_image_url || null,
+      })
+        .then((created) => {
+          journalIdRef.current = created.id
+          setJournalId(created.id)
+          return created.id
+        })
+        .finally(() => {
+          pendingCreateRef.current = null
+        })
+      return pendingCreateRef.current
+    }
+
+    const snapshot = { title: scrapbookTitle, pages }
+    dirtyFlushRef.current = () => {
+      dirtyFlushRef.current = null
+      persist(snapshot).catch(() => {})
+    }
+
     const debounceTimer = setTimeout(async () => {
-      // 1. Save to LocalStorage Backup for current scrapbook editor
-      try {
-        localStorage.setItem(
-          `explora_scrapbook_${journalId || 'temp'}`,
-          JSON.stringify({ title: scrapbookTitle, pages })
-        )
-      } catch (err) {
-        console.warn('LocalStorage backup error:', err)
-      }
-
-      // 2. Check token for backend sync
-      const token = localStorage.getItem('token')
-      if (!token) {
-        setSaveStatus('saved')
-        return
-      }
-
-      // 3. Persist to Backend Database
+      dirtyFlushRef.current = null
       autosaveStats.writes++
       try {
-        if (isUUID(journalId)) {
-          await saveJournalPages(journalId, {
-            title: scrapbookTitle,
-            pages,
-          })
-          setSaveStatus('saved')
-        } else {
-          const created = await createJournal({
-            title: scrapbookTitle,
-            destination: scrapbook?.destination || scrapbook?.country || 'My Destination',
-            description: scrapbook?.description || 'Travel scrapbook journal',
-            cover_image_url: scrapbook?.coverImage || scrapbook?.cover_image_url || null,
-            pages,
-          })
-          if (created?.id) {
-            setJournalId(created.id)
-          }
-          setSaveStatus('saved')
-        }
+        await persist(snapshot)
+        setSaveStatus('saved')
       } catch (err) {
-        if (err.response?.status === 401) {
-          localStorage.removeItem('token')
-          setSaveStatus('saved')
-        } else {
-          console.warn('Backend sync note (operating in local cache):', err?.message || err)
-          setSaveStatus('error')
-        }
+        console.warn('Autosave failed:', err?.message || err)
+        setSaveStatus('error')
       }
     }, AUTOSAVE_DEBOUNCE_MS)
 
     return () => clearTimeout(debounceTimer)
-  }, [pages, scrapbookTitle, journalId, scrapbook, setJournalId])
+  }, [pages, scrapbookTitle, setJournalId])
+
+  useEffect(() => {
+    return () => {
+      dirtyFlushRef.current?.()
+    }
+  }, [])
 
   return { saveStatus, setSaveStatus }
 }
+
+
+

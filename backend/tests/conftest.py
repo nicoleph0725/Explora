@@ -43,8 +43,8 @@ def client_fixture(session: Session):
 
     app.dependency_overrides[get_session] = get_session_override
 
-    # Patch database startup/shutdown in lifespan so tests don't require PostgreSQL running
-    with patch("main.init_db"), patch("main.engine.dispose"):
+    # Patch database shutdown in lifespan so tests don't require PostgreSQL running
+    with patch("main.engine.dispose"):
         with TestClient(app) as client:
             yield client
 
