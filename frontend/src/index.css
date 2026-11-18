@@ -40,9 +40,6 @@
         @apply text-base text-maroon hover:text-maroon-light px-3 py-2 font-semibold transition-colors duration-200 cursor-pointer;
     }
 
-    #new-entry-btn {
-        @apply h-10 px-5 rounded-full bg-maroon hover:bg-maroon-dark text-sm font-bold text-beige-light shadow-md border-none cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200;
-    }
 
     /* Washi Tape / Tape Strip Effect */
     .washi-tape {

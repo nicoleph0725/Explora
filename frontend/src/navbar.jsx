@@ -1,6 +1,6 @@
 import { UserIcon } from './ui/icons'
 
-export default function Navbar({ onLogout, onNewEntry, user }) {
+export default function Navbar({ onLogout, user }) {
   const nameToDisplay = user?.full_name || localStorage.getItem('user_full_name')
 
   return (
@@ -11,13 +11,6 @@ export default function Navbar({ onLogout, onNewEntry, user }) {
           <span className="w-2 h-2 rounded-full bg-gold animate-pulse"></span>
         </div>
         <div className="flex items-center gap-4">
-          <button
-            id="new-entry-btn"
-            onClick={onNewEntry}
-            className="hidden sm:inline-flex items-center justify-center cursor-pointer"
-          >
-            + New Entry
-          </button>
           <ul className="flex items-center gap-2">
             <li className="nav-item rounded-md hover:bg-beige-medium/50">About</li>
             <li className="nav-item rounded-md hover:bg-beige-medium/50">Profile</li>

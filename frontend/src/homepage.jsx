@@ -13,7 +13,6 @@ import {
 import {
   DeleteIcon,
   EditIcon,
-  MapPinIcon,
   PlusIcon,
   SparkleIcon,
   StarIcon,
@@ -100,8 +99,7 @@ export default function Homepage({
     }
   }, [loadAllJournals])
 
-  const storedName = localStorage.getItem('user_full_name')
-  const fullName = user?.full_name || storedName || (user?.email ? user.email : null)
+  const fullName = user?.full_name || localStorage.getItem('user_full_name') || user?.email || null
 
   const handlePrefetchJournal = useCallback((scrapbook) => {
     const id = scrapbook?.id
@@ -177,28 +175,12 @@ export default function Homepage({
       <div className="absolute top-20 right-10 w-72 h-72 rounded-full bg-terracotta/5 blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-20 left-10 w-80 h-80 rounded-full bg-sage/10 blur-3xl pointer-events-none"></div>
 
-      <Navbar onLogout={onLogout} onNewEntry={handleCreateNew} user={user} />
+      <Navbar onLogout={onLogout} user={user} />
 
       <main className="max-w-5xl mx-auto px-6 pt-10">
         {/* Header Banner */}
         <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-dashed border-beige-dark">
           <div>
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-parchment border border-beige-dark text-xs font-mono text-terracotta shadow-2xs">
-                <MapPinIcon size={13} weight="duotone" />
-                <span>Explorer Dashboard</span>
-              </div>
-
-              {fullName && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-light border border-sage/40 text-xs font-mono text-sage-dark shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-sage animate-pulse"></span>
-                  <span>
-                    Logged in as: <strong className="font-sans font-bold text-maroon-dark">{fullName}</strong>
-                  </span>
-                </div>
-              )}
-            </div>
-
             {fullName && (
               <p className="font-handwriting text-2xl sm:text-3xl text-terracotta font-bold mb-1 inline-flex items-center gap-1.5">
                 <span>Welcome back, {fullName}!</span>
@@ -213,14 +195,6 @@ export default function Homepage({
               Documenting your journey across the globe, one memory at a time.
             </p>
           </div>
-
-          <button
-            onClick={handleCreateNew}
-            className="self-start md:self-auto h-11 px-6 rounded-full bg-maroon hover:bg-maroon-dark text-white font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer flex items-center gap-2 border border-maroon-dark transform hover:-translate-y-0.5 active:translate-y-0"
-          >
-            <PlusIcon size={16} weight="bold" className="text-gold" />
-            <span>New Scrapbook</span>
-          </button>
         </div>
 
         {/* Main Content: Error Message, Loading Spinner, or Journals Grid */}
@@ -357,7 +331,7 @@ export default function Homepage({
               )
             })}
 
-            {/* Empty Add Scrapbook Card */}
+            {/* Add Scrapbook Card: the way to create a new journal */}
             <div
               onClick={handleCreateNew}
               className="border-2 border-dashed border-beige-dark rounded-xl p-8 flex flex-col items-center justify-center text-center bg-parchment/50 hover:bg-parchment hover:border-terracotta transition-all duration-200 cursor-pointer min-h-[280px] group"
