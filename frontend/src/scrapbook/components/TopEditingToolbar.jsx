@@ -33,8 +33,7 @@ function TopEditingToolbar({
   deleteSelectedElement,
   changeLayer,
   activePage,
-  setPages,
-  activePageIndex,
+  onUpdatePage,
   addElementToPage,
   zoomLevel,
   setZoomLevel,
@@ -315,11 +314,7 @@ function TopEditingToolbar({
             ].map((bg) => (
               <button
                 key={bg.val}
-                onClick={() =>
-                  setPages((prev) =>
-                    prev.map((pg, idx) => (idx === activePageIndex ? { ...pg, bgColor: bg.val } : pg))
-                  )
-                }
+                onClick={() => onUpdatePage({ bgColor: bg.val })}
                 style={{ backgroundColor: bg.val }}
                 className={`w-6 h-6 rounded-md border cursor-pointer transition-transform hover:scale-110 shadow-2xs ${
                   activePage?.bgColor === bg.val
@@ -334,11 +329,7 @@ function TopEditingToolbar({
           {/* Pattern Selector */}
           <select
             value={activePage?.bgPattern || 'plain'}
-            onChange={(e) =>
-              setPages((prev) =>
-                prev.map((pg, idx) => (idx === activePageIndex ? { ...pg, bgPattern: e.target.value } : pg))
-              )
-            }
+            onChange={(e) => onUpdatePage({ bgPattern: e.target.value })}
             className="h-8 px-2 rounded-md bg-parchment border border-beige-dark text-xs font-mono text-stone-700 cursor-pointer shadow-2xs"
           >
             <option value="plain">Texture: Plain</option>

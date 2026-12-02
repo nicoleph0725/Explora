@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
-import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY } from './api'
+import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY, USER_NAME_KEY } from './api'
 import { WarningIcon } from './ui/icons'
 
 export default function LoginPage({ onLogin }) {
@@ -21,7 +21,7 @@ export default function LoginPage({ onLogin }) {
       if (isSignUp) {
         data = await signUpUser(name, email, password)
         if (name) {
-          localStorage.setItem('user_full_name', name)
+          localStorage.setItem(USER_NAME_KEY, name)
         }
       } else {
         data = await loginUser(email, password)

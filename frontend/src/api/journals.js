@@ -1,5 +1,6 @@
 import client from './client'
 import { recordSaveLatency } from './latency'
+import { clearDraft, listDraftIds, readDraft } from './drafts'
 
 /**
  * In-memory cache of full journals (keyed by UUID) so switching between the
@@ -71,10 +72,34 @@ export async function saveJournalPages(journalId, { title, pages }) {
   return data
 }
 
+/**
+ * Pushes drafts left in localStorage by an earlier session (refresh, closed tab,
+ * expired login) to the backend. Never throws: a draft that can't be saved now
+ * stays put and is restored when its journal is next opened in the editor.
+ */
+export async function syncPendingDrafts() {
+  const ids = listDraftIds().filter(isUUID)
+  await Promise.all(
+    ids.map(async (id) => {
+      const draft = readDraft(id)
+      if (!draft) return clearDraft(id)
+      try {
+        await saveJournalPages(id, draft)
+        // Only clear if nothing newer was written while the request was in flight
+        if (readDraft(id)?.editedAt === draft.editedAt) clearDraft(id)
+      } catch (err) {
+        // The journal no longer exists (or isn't this user's): the draft can never be saved
+        if (err?.response?.status === 404) clearDraft(id)
+      }
+    })
+  )
+}
+
 /** DELETE /journals/{id} */
 export async function deleteJournal(journalId) {
   await client.delete(`/journals/${journalId}`)
   clearJournalCache(journalId)
+  clearDraft(journalId)
 }
 
 /** True for backend (UUID) ids, false for temporary client ids */

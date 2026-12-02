@@ -3,12 +3,16 @@ import Navbar from './navbar'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
 import {
   getCurrentUser,
+  getErrorMessage,
   getJournals,
   getJournal,
   getCachedJournal,
   isUUID,
   deleteJournal as apiDeleteJournal,
   createJournal,
+  syncPendingDrafts,
+  TOKEN_KEY,
+  USER_NAME_KEY,
 } from './api'
 import {
   DeleteIcon,
@@ -19,6 +23,8 @@ import {
   ViewJournalIcon,
   WarningIcon,
 } from './ui/icons'
+
+const SERVER_UNREACHABLE = 'Unable to connect to the server. Please check your connection and try again.'
 
 export default function Homepage({
   onLogout,
@@ -32,74 +38,49 @@ export default function Homepage({
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState(null)
 
-  // Load all journals directly from the Database
-  const loadAllJournals = useCallback(async () => {
+  // The backend returns journals already sorted by most recently updated.
+  // State is only set after the request settles, so this is safe to call from an effect.
+  const fetchJournals = useCallback(
+    () =>
+      // Save any edits a previous session left in localStorage first, so the list is up to date
+      syncPendingDrafts()
+        .then(getJournals)
+        .then((data) => setJournals(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          console.error('Could not fetch journals:', err)
+          setErrorMessage(getErrorMessage(err, SERVER_UNREACHABLE))
+          setJournals([])
+        })
+        .finally(() => setIsLoading(false)),
+    []
+  )
+
+  const handleRetry = () => {
     setIsLoading(true)
     setErrorMessage(null)
-
-    const token = localStorage.getItem('token')
-    if (!token) {
-      setJournals([])
-      setIsLoading(false)
-      return
-    }
-
-    try {
-      const remoteData = await getJournals()
-      if (Array.isArray(remoteData)) {
-        const sorted = [...remoteData].sort((a, b) => {
-          const dateA = new Date(a.updated_at || a.created_at || 0)
-          const dateB = new Date(b.updated_at || b.created_at || 0)
-          return dateB - dateA
-        })
-        setJournals(sorted)
-      } else {
-        setJournals([])
-      }
-    } catch (err) {
-      console.error('Could not fetch database journals:', err)
-      setErrorMessage(
-        !navigator.onLine
-          ? 'No internet connection. Please check your network and try again.'
-          : 'Unable to connect to the server. Please check your connection and try again.'
-      )
-      setJournals([])
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+    fetchJournals()
+  }
 
   useEffect(() => {
     let isMounted = true
-
-    const initialize = async () => {
-      const token = localStorage.getItem('token')
-      const userPromise = token
-        ? getCurrentUser()
-            .then((userData) => {
-              if (isMounted) {
-                setUser(userData)
-                if (userData?.full_name) {
-                  localStorage.setItem('user_full_name', userData.full_name)
-                }
-              }
-            })
-            .catch((err) => {
-              console.error('Failed to fetch user profile:', err)
-            })
-        : Promise.resolve()
-
-      await Promise.all([userPromise, loadAllJournals()])
+    if (localStorage.getItem(TOKEN_KEY)) {
+      getCurrentUser()
+        .then((userData) => {
+          if (!isMounted) return
+          setUser(userData)
+          if (userData?.full_name) {
+            localStorage.setItem(USER_NAME_KEY, userData.full_name)
+          }
+        })
+        .catch((err) => console.error('Failed to fetch user profile:', err))
     }
-
-    initialize()
-
+    fetchJournals()
     return () => {
       isMounted = false
     }
-  }, [loadAllJournals])
+  }, [fetchJournals])
 
-  const fullName = user?.full_name || localStorage.getItem('user_full_name') || user?.email || null
+  const fullName = user?.full_name || localStorage.getItem(USER_NAME_KEY) || user?.email || null
 
   const handlePrefetchJournal = useCallback((scrapbook) => {
     const id = scrapbook?.id
@@ -108,19 +89,9 @@ export default function Homepage({
     }
   }, [])
 
-  const handleViewExisting = (scrapbook) => {
-    if (onViewScrapbook) {
-      onViewScrapbook(scrapbook)
-    } else if (onOpenScrapbook) {
-      onOpenScrapbook(scrapbook)
-    }
-  }
-
   const handleEditExisting = (scrapbook, e) => {
     e?.stopPropagation()
-    if (onOpenScrapbook) {
-      onOpenScrapbook(scrapbook)
-    }
+    onOpenScrapbook(scrapbook)
   }
 
   const handleCreateNew = async () => {
@@ -135,18 +106,11 @@ export default function Homepage({
       })
 
       setIsLoading(false)
-
-      if (created?.id && onOpenScrapbook) {
-        onOpenScrapbook(created)
-      }
+      if (created?.id) onOpenScrapbook(created)
     } catch (err) {
       console.error('Failed to create journal:', err)
       setIsLoading(false)
-      alert(
-        !navigator.onLine
-          ? 'No internet connection. Cannot create a new scrapbook while offline.'
-          : 'Unable to connect to the server. Please check your connection and try again.'
-      )
+      alert(getErrorMessage(err, SERVER_UNREACHABLE))
     }
   }
 
@@ -160,12 +124,8 @@ export default function Homepage({
       await apiDeleteJournal(journalId)
       setJournals((prev) => prev.filter((j) => j.id !== journalId))
     } catch (err) {
-      console.error('Failed to delete journal from database:', err)
-      alert(
-        !navigator.onLine
-          ? 'No internet connection. Cannot delete scrapbook while offline.'
-          : 'Failed to delete journal from server. Please try again.'
-      )
+      console.error('Failed to delete journal:', err)
+      alert(getErrorMessage(err, 'Failed to delete journal from server. Please try again.'))
     }
   }
 
@@ -208,7 +168,7 @@ export default function Homepage({
               We couldn't connect to your travel vault. Please verify your internet connection.
             </p>
             <button
-              onClick={loadAllJournals}
+              onClick={handleRetry}
               className="px-6 py-2.5 rounded-full bg-maroon hover:bg-maroon-dark text-white font-bold text-xs shadow-md transition cursor-pointer"
             >
               Retry Connection
@@ -223,19 +183,14 @@ export default function Homepage({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {journals.map((scrapbook, idx) => {
-              const coverImg =
-                scrapbook.cover_image_url ||
-                scrapbook.coverImage ||
-                scrapbookCover
-
-              const pageCount =
-                scrapbook.page_count ||
-                (scrapbook.pages ? scrapbook.pages.length : 1)
+              const coverImg = scrapbook.cover_image_url || scrapbookCover
+              const pageCount = scrapbook.page_count || 1
+              const year = scrapbook.created_at ? new Date(scrapbook.created_at).getFullYear() : null
 
               return (
                 <div
-                  key={scrapbook.id || idx}
-                  onClick={() => handleViewExisting(scrapbook)}
+                  key={scrapbook.id}
+                  onClick={() => onViewScrapbook(scrapbook)}
                   onMouseEnter={() => {
                     onPrefetchViewer?.()
                     handlePrefetchJournal(scrapbook)
@@ -286,8 +241,8 @@ export default function Homepage({
                         {scrapbook.title}
                       </h3>
                       <p className="text-xs text-stone-500 font-sans">
-                        {scrapbook.destination || scrapbook.country || 'Travel Journal'} •{' '}
-                        {scrapbook.date || '2026'}
+                        {scrapbook.destination || 'Travel Journal'}
+                        {year && ` • ${year}`}
                       </p>
                     </div>
                     <div className="passport-stamp text-[8px] w-10 h-10 p-0 leading-none shrink-0 border-sage text-sage rotate-[-6deg]">
@@ -306,7 +261,7 @@ export default function Homepage({
                       onFocus={onPrefetchViewer}
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleViewExisting(scrapbook)
+                        onViewScrapbook(scrapbook)
                       }}
                       aria-label={`View ${scrapbook.title || 'journal'}`}
                       className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-maroon hover:text-terracotta cursor-pointer"

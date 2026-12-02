@@ -1,18 +1,18 @@
 /** Factories for new pages (ids are client-side only; the backend assigns real ones). */
 
-const uid = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+export const newId = (prefix) => `${prefix}-${crypto.randomUUID()}`
 
 /** A blank page with a chapter title, used by "add page" */
 export function createPage(pageNumber) {
   return {
-    id: uid('page'),
+    id: newId('page'),
     pageNumber,
     title: `Page ${pageNumber}`,
     bgColor: '#FAF6F0',
     bgPattern: 'plain',
     elements: [
       {
-        id: uid('el'),
+        id: newId('el'),
         type: 'text',
         x: 200,
         y: 40,
@@ -33,7 +33,7 @@ export function createPage(pageNumber) {
 /** First page of a journal that has none yet */
 export function createWelcomePage(title = 'My Travel Journal') {
   return {
-    id: uid('page'),
+    id: newId('page'),
     pageNumber: 1,
     title: 'My First Page',
     bgColor: '#FAF6F0',

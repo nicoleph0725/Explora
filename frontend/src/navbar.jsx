@@ -1,7 +1,8 @@
+import { USER_NAME_KEY } from './api'
 import { UserIcon } from './ui/icons'
 
 export default function Navbar({ onLogout, user }) {
-  const nameToDisplay = user?.full_name || localStorage.getItem('user_full_name')
+  const nameToDisplay = user?.full_name || localStorage.getItem(USER_NAME_KEY)
 
   return (
     <header className="sticky top-0 z-50 w-full bg-beige-light/80 backdrop-blur-md border-b border-beige-dark/50 shadow-sm">

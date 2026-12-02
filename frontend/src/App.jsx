@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { clearJournalCache, TOKEN_KEY, UNAUTHORIZED_EVENT } from './api'
+import { clearAllDrafts, clearJournalCache, TOKEN_KEY, UNAUTHORIZED_EVENT, USER_NAME_KEY } from './api'
 import Homepage from './homepage.jsx'
 import LoginPage from './login.jsx'
 import LoadingScreen from './ui/LoadingScreen'
@@ -31,12 +31,19 @@ export default function App() {
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem('user_full_name')
+    localStorage.removeItem(USER_NAME_KEY)
     clearJournalCache()
     setIsLoggedIn(false)
     setCurrentView('home')
     setSelectedScrapbook(null)
   }, [])
+
+  // Choosing to log out also wipes local drafts. An expired session (below) keeps
+  // them, so edits that failed to save are restored after logging back in.
+  const handleExplicitLogout = useCallback(() => {
+    clearAllDrafts()
+    handleLogout()
+  }, [handleLogout])
 
   // The API client fires this when the session expires (any 401), e.g. mid-autosave
   useEffect(() => {
@@ -99,7 +106,7 @@ export default function App() {
 
   return (
     <Homepage
-      onLogout={handleLogout}
+      onLogout={handleExplicitLogout}
       onOpenScrapbook={handleOpenScrapbook}
       onViewScrapbook={handleViewScrapbook}
       onPrefetchViewer={loadJournalViewer}

@@ -22,9 +22,12 @@ vi.mock('../../api', () => ({
   saveJournalPages: vi.fn(() => Promise.resolve({})),
   createJournal: vi.fn(() => Promise.resolve({ id: NEW_JOURNAL_ID })),
   isUUID: (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id),
+  setCachedJournal: vi.fn(),
+  writeDraft: vi.fn(),
+  clearDraft: vi.fn(),
 }))
 
-import { saveJournalPages, createJournal } from '../../api'
+import { saveJournalPages, createJournal, setCachedJournal, writeDraft, clearDraft } from '../../api'
 import { useScrapbookAutosave, autosaveStats, AUTOSAVE_DEBOUNCE_MS } from './useScrapbookAutosave'
 
 const JOURNAL_ID = '11111111-1111-1111-1111-111111111111'
@@ -49,10 +52,10 @@ const SESSION = [
 ]
 
 // ---- Harness --------------------------------------------------------------
-function setup({ journalId = JOURNAL_ID } = {}) {
+function setup({ journalId = JOURNAL_ID, initialDirty = false } = {}) {
   let version = 0
   const makePages = () => [{ id: 'page-1', elements: [{ id: 'el', x: version }] }]
-  const props = { pages: makePages(), scrapbookTitle: 'Trip', journalId, setJournalId: () => {}, scrapbook: {} }
+  const props = { pages: makePages(), scrapbookTitle: 'Trip', journalId, setJournalId: () => {}, scrapbook: {}, initialDirty }
   const hook = renderHook((p) => useScrapbookAutosave(p), { initialProps: props })
 
   const edit = () => {
@@ -93,6 +96,9 @@ describe('useScrapbookAutosave debouncer', () => {
     localStorage.setItem('token', 'test-token')
     saveJournalPages.mockClear()
     createJournal.mockClear()
+    setCachedJournal.mockClear()
+    writeDraft.mockClear()
+    clearDraft.mockClear()
     autosaveStats.reset()
   })
   afterEach(() => vi.useRealTimers())
@@ -152,6 +158,93 @@ describe('useScrapbookAutosave debouncer', () => {
 
     expect(saveJournalPages).toHaveBeenCalledTimes(1)
     expect(saveJournalPages.mock.calls[0][0]).toBe(NEW_JOURNAL_ID)
+  })
+
+  it('caches every edit immediately, before the debounced backend write', async () => {
+    const h = setup()
+    act(() => h.edit())
+
+    expect(saveJournalPages).not.toHaveBeenCalled()
+    expect(setCachedJournal).toHaveBeenCalledTimes(1)
+    const [id, cached] = setCachedJournal.mock.calls[0]
+    expect(id).toBe(JOURNAL_ID)
+    expect(cached.pages[0].elements[0].x).toBe(h.latestVersion())
+  })
+
+  it('does not roll the cache back when an older save resolves after newer edits', async () => {
+    let resolveSave
+    saveJournalPages.mockImplementationOnce(() => new Promise((resolve) => { resolveSave = resolve }))
+    const h = setup()
+
+    act(() => h.edit()) // v1
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1) // save of v1 now in flight
+    act(() => h.edit()) // v2, cached immediately
+    const callsBefore = setCachedJournal.mock.calls.length
+    await act(async () => resolveSave({}))
+
+    // The hook re-caches after the save resolves, and with v2, not the saved v1
+    expect(setCachedJournal.mock.calls.length).toBe(callsBefore + 1)
+    const [, cached] = setCachedJournal.mock.calls.at(-1)
+    expect(cached.pages[0].elements[0].x).toBe(2)
+  })
+
+  it('backs up every edit to a localStorage draft immediately', () => {
+    const h = setup()
+    act(() => h.edit())
+
+    expect(saveJournalPages).not.toHaveBeenCalled()
+    expect(writeDraft).toHaveBeenCalledTimes(1)
+    const [id, draft] = writeDraft.mock.calls[0]
+    expect(id).toBe(JOURNAL_ID)
+    expect(draft.pages[0].elements[0].x).toBe(h.latestVersion())
+  })
+
+  it('clears the draft once the backend has saved the latest state', async () => {
+    const h = setup()
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1)
+
+    expect(clearDraft).toHaveBeenCalledWith(JOURNAL_ID)
+  })
+
+  it('keeps the draft if newer edits arrived while the save was in flight', async () => {
+    let resolveSave
+    saveJournalPages.mockImplementationOnce(() => new Promise((resolve) => { resolveSave = resolve }))
+    const h = setup()
+
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1) // save of v1 in flight
+    act(() => h.edit()) // v2 is not saved yet
+    await act(async () => resolveSave({}))
+
+    expect(clearDraft).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft when the save fails', async () => {
+    saveJournalPages.mockRejectedValueOnce(new Error('Network Error'))
+    const h = setup()
+    act(() => h.edit())
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1)
+
+    expect(clearDraft).not.toHaveBeenCalled()
+    expect(h.hook.result.current.saveStatus).toBe('error')
+  })
+
+  it('saves a restored draft to the backend without waiting for an edit', async () => {
+    const h = setup({ initialDirty: true })
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1)
+
+    expect(saveJournalPages).toHaveBeenCalledTimes(1)
+    expect(clearDraft).toHaveBeenCalledWith(JOURNAL_ID)
+  })
+
+  it('caches edits under the new id once a journal is created', async () => {
+    const h = setup({ journalId: null })
+    act(() => h.edit())
+    expect(setCachedJournal).not.toHaveBeenCalled() // no backend id yet
+
+    await h.advance(AUTOSAVE_DEBOUNCE_MS + 1)
+    expect(setCachedJournal).toHaveBeenCalledWith(NEW_JOURNAL_ID, expect.objectContaining({ title: 'Trip' }))
   })
 
   it('reports an error instead of "saved" when a save fails', async () => {

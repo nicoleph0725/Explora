@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 export const TOKEN_KEY = 'token'
+export const USER_NAME_KEY = 'user_full_name'
 export const UNAUTHORIZED_EVENT = 'explora:unauthorized'
 
 const client = axios.create({
