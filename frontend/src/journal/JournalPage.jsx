@@ -85,7 +85,9 @@ function JournalPage({
         width: PAGE_WIDTH,
         height: PAGE_HEIGHT,
       }}
-      className={`relative overflow-hidden select-none ${creaseClass}`}
+      // `isolate`: element zIndexes (which grow with every element added in the editor)
+      // stay inside this page instead of painting over the flipping leaf (z-index 40)
+      className={`relative isolate overflow-hidden select-none ${creaseClass}`}
     >
       {/* Page Number Stamp */}
       <div

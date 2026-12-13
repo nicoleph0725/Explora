@@ -3,6 +3,19 @@ import scrapbookCover from './assets/scrapbook_cover.jpg'
 import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY, USER_NAME_KEY } from './api'
 import { WarningIcon } from './ui/icons'
 
+function FormField({ label, ...inputProps }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1 font-mono">{label}</span>
+      <input
+        required
+        {...inputProps}
+        className="w-full px-4 py-3 rounded-xl border border-beige-dark bg-white focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none transition-all duration-200 text-sm"
+      />
+    </label>
+  )
+}
+
 export default function LoginPage({ onLogin }) {
   const [isSignUp, setIsSignUp] = useState(true)
   const [email, setEmail] = useState('')
@@ -10,6 +23,11 @@ export default function LoginPage({ onLogin }) {
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const toggleMode = () => {
+    setIsSignUp((prev) => !prev)
+    setError('')
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -68,10 +86,7 @@ export default function LoginPage({ onLogin }) {
               {isSignUp ? 'Already have an account?' : 'Need an account?'}
             </span>
             <button
-              onClick={() => {
-                setIsSignUp(!isSignUp)
-                setError('')
-              }}
+              onClick={toggleMode}
               className="text-xs sm:text-sm font-bold text-maroon hover:text-maroon-dark bg-parchment hover:bg-beige-medium px-4 py-2 rounded-full border border-beige-dark/80 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer flex items-center gap-1.5"
             >
               <span>{isSignUp ? 'Sign In' : 'Create Account'}</span>
@@ -184,49 +199,31 @@ export default function LoginPage({ onLogin }) {
               )}
 
               {isSignUp && (
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1 font-mono">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Nicole Pham"
-                    className="w-full px-4 py-3 rounded-xl border border-beige-dark bg-white focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none transition-all duration-200 text-sm"
-                  />
-                </div>
+                <FormField
+                  label="Full Name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Nicole Pham"
+                />
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1 font-mono">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="explorer@explora.com"
-                  className="w-full px-4 py-3 rounded-xl border border-beige-dark bg-white focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none transition-all duration-200 text-sm"
-                />
-              </div>
+              <FormField
+                label="Email Address"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="explorer@explora.com"
+              />
 
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1 font-mono">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={isSignUp ? 8 : undefined}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3 rounded-xl border border-beige-dark bg-white focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none transition-all duration-200 text-sm"
-                />
-              </div>
+              <FormField
+                label="Password"
+                type="password"
+                minLength={isSignUp ? 8 : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
 
               {/* Submit Button */}
               <button
@@ -246,10 +243,7 @@ export default function LoginPage({ onLogin }) {
               <p className="text-xs text-stone-500">
                 {isSignUp ? 'Already registered?' : 'First time journaling?'}{' '}
                 <button
-                  onClick={() => {
-                    setIsSignUp(!isSignUp)
-                    setError('')
-                  }}
+                  onClick={toggleMode}
                   className="font-bold text-terracotta hover:text-terracotta-dark underline cursor-pointer ml-1"
                 >
                   {isSignUp ? 'Sign In to Existing Account' : 'Create a Free Account'}

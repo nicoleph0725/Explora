@@ -26,14 +26,11 @@ MEDIA_FIELDS = ("imageUrl", "videoUrl", "posterUrl")
 # ==========================================
 
 class PageIn(BaseModel):
-    """A page as sent by the editor. Snake-case aliases are still accepted."""
+    """A page as sent by the editor."""
 
     pageNumber: Optional[int] = None
-    page_number: Optional[int] = None
     bgColor: Optional[str] = None
-    background_color: Optional[str] = None
     bgPattern: Optional[str] = None
-    template_id: Optional[str] = None
     elements: List[Dict[str, Any]] = Field(default_factory=list)
 
     @field_validator("elements")
@@ -50,9 +47,9 @@ class PageIn(BaseModel):
         now = datetime.now(timezone.utc)
         return Page(
             journal_id=journal_id,
-            page_number=self.pageNumber or self.page_number or fallback_number,
-            background_color=self.bgColor or self.background_color or DEFAULT_BG_COLOR,
-            template_id=self.bgPattern or self.template_id or DEFAULT_PATTERN,
+            page_number=self.pageNumber or fallback_number,
+            background_color=self.bgColor or DEFAULT_BG_COLOR,
+            template_id=self.bgPattern or DEFAULT_PATTERN,
             elements=self.elements,
             created_at=now,
             updated_at=now,

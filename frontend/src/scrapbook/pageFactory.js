@@ -30,44 +30,5 @@ export function createPage(pageNumber) {
   }
 }
 
-/** First page of a journal that has none yet */
-export function createWelcomePage(title = 'My Travel Journal') {
-  return {
-    id: newId('page'),
-    pageNumber: 1,
-    title: 'My First Page',
-    bgColor: '#FAF6F0',
-    bgPattern: 'dots',
-    elements: [
-      {
-        id: 'el-welcome-title',
-        type: 'text',
-        x: 200,
-        y: 80,
-        width: 360,
-        text: title,
-        fontFamily: 'Playfair Display',
-        fontSize: 32,
-        fontWeight: 'bold',
-        color: '#722F37',
-        textAlign: 'center',
-        rotation: 0,
-        zIndex: 1,
-      },
-      {
-        id: 'el-welcome-note',
-        type: 'text',
-        x: 180,
-        y: 160,
-        width: 400,
-        text: 'Click items from the left sidebar to add photos, stickers, and notes! Drag them anywhere on the page.',
-        fontFamily: 'Caveat',
-        fontSize: 22,
-        color: '#555',
-        textAlign: 'center',
-        rotation: 0,
-        zIndex: 2,
-      },
-    ],
-  }
-}
+/** Page numbers follow array order, so renumber after inserting or removing a page */
+export const renumberPages = (pages) => pages.map((p, idx) => ({ ...p, pageNumber: idx + 1 }))

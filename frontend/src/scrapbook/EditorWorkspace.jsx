@@ -9,15 +9,14 @@ import AssetSidebar from './components/AssetSidebar'
 import ScrapbookCanvas from './components/ScrapbookCanvas'
 import BottomFilmstrip from './components/BottomFilmstrip'
 
-// Custom Hooks & Utilities
 import { useScrapbookHistory } from './hooks/useScrapbookHistory'
 import { useScrapbookAutosave } from './hooks/useScrapbookAutosave'
 import { useElementTransform } from './hooks/useElementTransform'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { usePageActions } from './hooks/usePageActions'
+import { useElementActions } from './hooks/useElementActions'
 import { getPatternBg } from './utils/canvasPatterns'
-import { createPage, createWelcomePage, newId } from './pageFactory'
-
-const topZIndex = (elements = []) => elements.reduce((acc, el) => Math.max(acc, el.zIndex || 1), 1)
+import { createPage } from './pageFactory'
 
 /**
  * The scrapbook editor for one loaded journal (see ScrapbookEditor for loading).
@@ -28,7 +27,7 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
   const [restoredDraft] = useState(() => readDraft(journal?.id))
   const [pages, setPages] = useState(() => {
     if (restoredDraft) return restoredDraft.pages
-    return journal?.pages?.length ? structuredClone(journal.pages) : [createWelcomePage(journal?.title)]
+    return journal?.pages?.length ? structuredClone(journal.pages) : [createPage(1)]
   })
 
   const [activePageIndex, setActivePageIndex] = useState(0)
@@ -42,39 +41,28 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
   const canvasRef = useRef(null)
   const bottomScrollRef = useRef(null)
 
-  // Keep fresh references synchronized outside render for stable callbacks
+  // Latest values for stable callbacks (they read these instead of closing over state)
   const pagesRef = useRef(pages)
-  const titleRef = useRef(scrapbookTitle)
-  const journalIdRef = useRef(journalId)
   const activePageIndexRef = useRef(activePageIndex)
   const selectedElementIdRef = useRef(selectedElementId)
   useEffect(() => {
     pagesRef.current = pages
-    titleRef.current = scrapbookTitle
-    journalIdRef.current = journalId
     activePageIndexRef.current = activePageIndex
     selectedElementIdRef.current = selectedElementId
-  }, [pages, scrapbookTitle, journalId, activePageIndex, selectedElementId])
+  }, [pages, activePageIndex, selectedElementId])
 
   const activePage = pages[activePageIndex] || pages[0]
   const selectedElement = activePage?.elements.find((el) => el.id === selectedElementId)
 
-  // 1. History & Undo/Redo Hook
-  const {
-    canUndo,
-    canRedo,
-    pushHistory,
-    handleUndo,
-    handleRedo,
-    pagesBeforeTransformRef,
-  } = useScrapbookHistory({
+  // Undo/redo
+  const { canUndo, canRedo, pushHistory, handleUndo, handleRedo, pagesBeforeTransformRef } = useScrapbookHistory({
     initialPages: pages,
     pagesRef,
     setPages,
     setSelectedElementId,
   })
 
-  // 2. Autosave Hook (immediate cache + localStorage draft, debounced backend write)
+  // Immediate cache + localStorage draft, debounced backend write
   const { saveStatus } = useScrapbookAutosave({
     pages,
     scrapbookTitle,
@@ -84,13 +72,8 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
     initialDirty: Boolean(restoredDraft),
   })
 
-  // 3. Canvas Element Transform Hook (Drag, Rotate, Corner Resize)
-  const {
-    transformState,
-    handleStartMove,
-    handleStartRotate,
-    handleStartResize,
-  } = useElementTransform({
+  // Drag, rotate and corner resize on the canvas
+  const { transformState, handleStartMove, handleStartRotate, handleStartResize } = useElementTransform({
     pagesRef,
     setPages,
     activePageIndex,
@@ -119,149 +102,33 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
     [commitPages]
   )
 
-  const updateActivePage = useCallback(
-    (updates) => mapActivePage((pg) => ({ ...pg, ...updates })),
-    [mapActivePage]
-  )
+  const updateActivePage = useCallback((updates) => mapActivePage((pg) => ({ ...pg, ...updates })), [mapActivePage])
 
-  // ================= PAGE ACTIONS =================
-  const handleAddNewPage = useCallback(() => {
-    const curPages = pagesRef.current
-    const updated = [...curPages, createPage(curPages.length + 1)]
-    commitPages(updated)
-    setActivePageIndex(updated.length - 1)
-    setSelectedElementId(null)
+  const { handleAddNewPage, handleDeletePage, handleDuplicatePage } = usePageActions({
+    pagesRef,
+    activePageIndexRef,
+    commitPages,
+    setActivePageIndex,
+    setSelectedElementId,
+    bottomScrollRef,
+  })
 
-    setTimeout(() => {
-      if (bottomScrollRef.current) {
-        bottomScrollRef.current.scrollLeft = bottomScrollRef.current.scrollWidth
-      }
-    }, 100)
-  }, [commitPages])
+  const { addElementToPage, updateSelectedElement, deleteSelectedElement, duplicateElement, changeLayer } =
+    useElementActions({
+      pagesRef,
+      activePageIndexRef,
+      selectedElementIdRef,
+      mapActivePage,
+      setSelectedElementId,
+    })
 
-  const handleDeletePage = useCallback(
-    (pageIdx, e) => {
-      e?.stopPropagation()
-      const curPages = pagesRef.current
-      if (curPages.length <= 1) {
-        alert('Your scrapbook must have at least one page!')
-        return
-      }
-
-      const updated = curPages
-        .filter((_, idx) => idx !== pageIdx)
-        .map((p, idx) => ({ ...p, pageNumber: idx + 1 }))
-
-      commitPages(updated)
-      const curActiveIdx = activePageIndexRef.current
-      if (curActiveIdx >= updated.length) {
-        setActivePageIndex(updated.length - 1)
-      } else if (curActiveIdx === pageIdx) {
-        setActivePageIndex(Math.max(0, pageIdx - 1))
-      }
-      setSelectedElementId(null)
-    },
-    [commitPages]
-  )
-
-  const handleDuplicatePage = useCallback(
-    (pageIdx, e) => {
-      e?.stopPropagation()
-      const curPages = pagesRef.current
-      const targetPage = curPages[pageIdx]
-      const duplicatedPage = {
-        ...targetPage,
-        id: newId('page'),
-        pageNumber: pageIdx + 2,
-        title: `${targetPage.title} (Copy)`,
-        elements: targetPage.elements.map((el) => ({ ...el, id: newId('el') })),
-      }
-
-      const updated = [
-        ...curPages.slice(0, pageIdx + 1),
-        duplicatedPage,
-        ...curPages.slice(pageIdx + 1),
-      ].map((p, idx) => ({ ...p, pageNumber: idx + 1 }))
-
-      commitPages(updated)
-      setActivePageIndex(pageIdx + 1)
-      setSelectedElementId(null)
-    },
-    [commitPages]
-  )
-
-  // ================= ELEMENT ACTIONS =================
-  const addElementToPage = useCallback(
-    (newElData) => {
-      const id = newId('el')
-      mapActivePage((pg) => ({
-        ...pg,
-        elements: [
-          ...pg.elements,
-          {
-            id,
-            x: 180 + Math.floor(Math.random() * 80),
-            y: 100 + Math.floor(Math.random() * 80),
-            zIndex: topZIndex(pg.elements) + 1,
-            rotation: 0,
-            ...newElData,
-          },
-        ],
-      }))
-      setSelectedElementId(id)
-    },
-    [mapActivePage]
-  )
+  // The toolbar's delete button passes a click event, which must not be read as a target id
+  const handleDeleteCurrentSelected = useCallback(() => deleteSelectedElement(), [deleteSelectedElement])
 
   const addElementRef = useRef(addElementToPage)
   useEffect(() => {
     addElementRef.current = addElementToPage
   })
-
-  const updateSelectedElement = useCallback(
-    (updates, targetId = selectedElementIdRef.current) => {
-      if (!targetId) return
-      mapActivePage((pg) => ({
-        ...pg,
-        elements: pg.elements.map((el) => (el.id === targetId ? { ...el, ...updates } : el)),
-      }))
-    },
-    [mapActivePage]
-  )
-
-  const deleteSelectedElement = useCallback(
-    (targetId = selectedElementIdRef.current) => {
-      if (!targetId) return
-      mapActivePage((pg) => ({
-        ...pg,
-        elements: pg.elements.filter((el) => el.id !== targetId),
-      }))
-      if (selectedElementIdRef.current === targetId) {
-        setSelectedElementId(null)
-      }
-    },
-    [mapActivePage]
-  )
-
-  const handleDeleteCurrentSelected = useCallback(() => {
-    deleteSelectedElement(selectedElementIdRef.current)
-  }, [deleteSelectedElement])
-
-  const changeLayer = useCallback(
-    (direction) => {
-      const targetId = selectedElementIdRef.current
-      if (!targetId) return
-      mapActivePage((pg) => ({
-        ...pg,
-        elements: pg.elements.map((el) => {
-          if (el.id !== targetId) return el
-          const z = el.zIndex || 1
-          return { ...el, zIndex: direction === 'up' ? z + 2 : Math.max(1, z - 2) }
-        }),
-      }))
-    },
-    [mapActivePage]
-  )
 
   // ================= MEDIA (uploads, video thumbnails, journal cover) =================
   const [libraryVersion, setLibraryVersion] = useState(0)
@@ -301,26 +168,6 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
     [commitPages]
   )
 
-  const handleDuplicateElement = useCallback(
-    (targetId = selectedElementIdRef.current) => {
-      if (!targetId) return
-      const activePage = pagesRef.current[activePageIndexRef.current]
-      const original = activePage?.elements.find((el) => el.id === targetId)
-      if (!original) return
-
-      const copy = {
-        ...original,
-        id: newId('el'),
-        x: (original.x || 0) + 20,
-        y: (original.y || 0) + 20,
-        zIndex: topZIndex(activePage.elements) + 1,
-      }
-      mapActivePage((pg) => ({ ...pg, elements: [...pg.elements, copy] }))
-      setSelectedElementId(copy.id)
-    },
-    [mapActivePage]
-  )
-
   const handleViewJournal = useCallback(() => {
     if (!onView) return
     const snapshot = {
@@ -335,13 +182,13 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
     onView(snapshot)
   }, [journal, journalId, onView, scrapbookTitle])
 
-  // 4. Global Keyboard Shortcuts Hook
+  // Delete, duplicate, nudge, undo/redo from the keyboard
   useKeyboardShortcuts({
     selectedElementId,
     selectedElement,
     deleteSelectedElement,
     updateSelectedElement,
-    handleDuplicateElement,
+    handleDuplicateElement: duplicateElement,
     handleUndo,
     handleRedo,
     setSelectedElementId,

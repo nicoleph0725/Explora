@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { clearAllDrafts, clearJournalCache, TOKEN_KEY, UNAUTHORIZED_EVENT, USER_NAME_KEY } from './api'
-import Homepage from './homepage.jsx'
-import LoginPage from './login.jsx'
+import HomePage from './HomePage'
+import LoginPage from './LoginPage'
 import LoadingScreen from './ui/LoadingScreen'
 
-const loadJournalViewer = () => import('./journal/JournalViewer.jsx')
+const loadJournalViewer = () => import('./journal/JournalViewer')
 const loadScrapbookEditor = () => import('./scrapbook')
 
 const JournalViewer = lazy(loadJournalViewer)
@@ -105,7 +105,7 @@ export default function App() {
   }
 
   return (
-    <Homepage
+    <HomePage
       onLogout={handleExplicitLogout}
       onOpenScrapbook={handleOpenScrapbook}
       onViewScrapbook={handleViewScrapbook}

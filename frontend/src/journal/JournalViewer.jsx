@@ -1,6 +1,6 @@
 import { useMemo, useState, useCallback } from 'react'
 import { MEDIA_ELEMENT_TYPES } from '../scrapbook/elements/elementRegistry'
-import { createWelcomePage } from '../scrapbook/pageFactory'
+import { createPage } from '../scrapbook/pageFactory'
 import LoadingScreen from '../ui/LoadingScreen'
 import { ChevronLeftIcon, ChevronRightIcon, EditIcon } from '../ui/icons'
 import BookSpread from './BookSpread'
@@ -27,7 +27,7 @@ function collectJournalMedia(pages) {
 
 function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
   const pages = useMemo(
-    () => (journal?.pages?.length ? journal.pages : [createWelcomePage(journal?.title)]),
+    () => (journal?.pages?.length ? journal.pages : [createPage(1)]),
     [journal]
   )
 

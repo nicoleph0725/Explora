@@ -7,7 +7,8 @@ export const AUTOSAVE_DEBOUNCE_MS = 700
  * Counters for measuring how many backend writes the debouncer saves.
  * `edits`  = state changes that would each have triggered a write without debouncing
  * `writes` = backend requests actually sent
- * In dev, inspect `window.__autosaveStats` (or call `window.__autosaveStats.report()`).
+ * In dev, run `autosaveStats()` in the browser console for a summary
+ * (`autosaveStats.reset()` zeroes the counters).
  */
 export const autosaveStats = {
   edits: 0,
@@ -19,13 +20,13 @@ export const autosaveStats = {
   report() {
     const reduction = this.edits ? (1 - this.writes / this.edits) * 100 : 0
     const summary = { edits: this.edits, writes: this.writes, reduction: `${reduction.toFixed(1)}%` }
-    console.table(summary)
+    console.table([summary]) // array so DevTools draws a grid, not a collapsed Object
     return summary
   },
 }
 
 if (typeof window !== 'undefined' && import.meta.env?.DEV) {
-  window.__autosaveStats = autosaveStats
+  window.autosaveStats = Object.assign(() => autosaveStats.report(), { reset: () => autosaveStats.reset() })
 }
 
 /**
