@@ -5,9 +5,7 @@ import { elementFromAsset } from '../../../media/mediaElements'
 import { CloseIcon, PlayIcon, SpinnerIcon, UploadIcon } from '../../../ui/icons'
 import { SAMPLE_PHOTOS } from '../../scrapbookData'
 
-const SectionLabel = ({ children }) => (
-  <div className="text-[11px] font-mono text-stone-500 uppercase tracking-wider pt-1">{children}</div>
-)
+import SectionLabel from './SectionLabel'
 
 /**
  * Photos & videos tab: upload new media, re-use this journal's uploads, or add a preset photo.
@@ -82,7 +80,7 @@ export default function PhotosPanel({ journalId, addElementToPage, uploads, onUp
 
       {library.length > 0 && (
         <>
-          <SectionLabel>In this journal</SectionLabel>
+          <SectionLabel className="pt-1">In this journal</SectionLabel>
           <div className="grid grid-cols-3 gap-1.5">
             {library.map((asset) => (
               <button
@@ -109,7 +107,7 @@ export default function PhotosPanel({ journalId, addElementToPage, uploads, onUp
         </>
       )}
 
-      <SectionLabel>Travel Polaroid Presets</SectionLabel>
+      <SectionLabel className="pt-1">Travel Polaroid Presets</SectionLabel>
       <div className="grid grid-cols-2 gap-2.5">
         {SAMPLE_PHOTOS.map((photo) => (
           <button

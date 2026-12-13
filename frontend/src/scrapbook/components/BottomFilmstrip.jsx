@@ -6,6 +6,7 @@ import {
   DuplicateIcon,
   PlusIcon,
 } from '../../ui/icons'
+import { DEFAULT_PAGE_BG } from '../utils/canvasPatterns'
 
 const FilmstripThumbnail = memo(function FilmstripThumbnail({
   idx,
@@ -26,7 +27,7 @@ const FilmstripThumbnail = memo(function FilmstripThumbnail({
           ? 'ring-2 ring-maroon ring-offset-2 bg-parchment scale-105 shadow-md border border-gold'
           : 'bg-beige-light border border-beige-dark hover:bg-parchment hover:border-terracotta'
       }`}
-      style={{ backgroundColor: bgColor || '#FAF6F0' }}
+      style={{ backgroundColor: bgColor || DEFAULT_PAGE_BG }}
     >
       {/* Page Number Label */}
       <div className="flex items-center justify-between">
@@ -70,6 +71,21 @@ const FilmstripThumbnail = memo(function FilmstripThumbnail({
   )
 })
 
+function PageStepButton({ onClick, disabled, title, Icon }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`p-1.5 rounded bg-parchment border border-beige-dark text-xs font-bold flex items-center justify-center ${
+        disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-beige-light text-maroon cursor-pointer'
+      }`}
+      title={title}
+    >
+      <Icon size={14} weight="bold" />
+    </button>
+  )
+}
+
 function BottomFilmstrip({
   pages,
   activePageIndex,
@@ -107,30 +123,18 @@ function BottomFilmstrip({
 
         {/* Quick Prev / Next Buttons */}
         <div className="hidden sm:flex items-center gap-1">
-          <button
-            onClick={() => setActivePageIndex(Math.max(0, activePageIndex - 1))}
+          <PageStepButton
+            onClick={() => setActivePageIndex(activePageIndex - 1)}
             disabled={activePageIndex === 0}
-            className={`p-1.5 rounded bg-parchment border border-beige-dark text-xs font-bold flex items-center justify-center ${
-              activePageIndex === 0
-                ? 'opacity-40 cursor-not-allowed'
-                : 'hover:bg-beige-light text-maroon cursor-pointer'
-            }`}
             title="Previous Page"
-          >
-            <ChevronLeftIcon size={14} weight="bold" />
-          </button>
-          <button
-            onClick={() => setActivePageIndex(Math.min(pages.length - 1, activePageIndex + 1))}
+            Icon={ChevronLeftIcon}
+          />
+          <PageStepButton
+            onClick={() => setActivePageIndex(activePageIndex + 1)}
             disabled={activePageIndex === pages.length - 1}
-            className={`p-1.5 rounded bg-parchment border border-beige-dark text-xs font-bold flex items-center justify-center ${
-              activePageIndex === pages.length - 1
-                ? 'opacity-40 cursor-not-allowed'
-                : 'hover:bg-beige-light text-maroon cursor-pointer'
-            }`}
             title="Next Page"
-          >
-            <ChevronRightIcon size={14} weight="bold" />
-          </button>
+            Icon={ChevronRightIcon}
+          />
         </div>
       </div>
 

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, delete, func, select
 
 import storage
-from auth.sign_up import get_current_active_user
+from auth.accounts import get_current_user
 from database import get_session
 from models import Journal, MediaAsset, Page, User
 
@@ -141,7 +141,7 @@ def format_journal(journal: Journal, pages: Optional[List[Page]] = None, page_co
 # ==========================================
 
 @router.get("/")
-def list_journals(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_session)):
+def list_journals(current_user: User = Depends(get_current_user), db: Session = Depends(get_session)):
     """List the user's journals (summaries only; fetch one journal for its pages)."""
     page_counts = (
         select(Page.journal_id, func.count(Page.id).label("page_count"))
@@ -160,7 +160,7 @@ def list_journals(current_user: User = Depends(get_current_active_user), db: Ses
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_journal(
     data: JournalCreate,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Create a journal with the given pages, or a single welcome page."""
@@ -189,7 +189,7 @@ def create_journal(
 @router.get("/{journal_id}")
 def get_journal(
     journal_id: uuid.UUID,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Fetch one journal with all of its pages and canvas elements."""
@@ -201,7 +201,7 @@ def get_journal(
 def update_journal_metadata(
     journal_id: uuid.UUID,
     data: JournalUpdate,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Update title, destination, description, or cover image."""
@@ -219,7 +219,7 @@ def update_journal_metadata(
 def sync_journal_pages(
     journal_id: uuid.UUID,
     data: PagesSyncRequest,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Autosave: replace all pages of a journal with the editor's current state."""
@@ -250,7 +250,7 @@ def sync_journal_pages(
 @router.delete("/{journal_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_journal(
     journal_id: uuid.UUID,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Delete a journal, its pages, and the media uploaded to it."""

@@ -9,12 +9,16 @@ import { useEffect } from 'react'
  * - Arrow keys: Nudge selected element (Shift = 10px, Normal = 1px)
  * - Ctrl+D / Cmd+D: Duplicate selected element
  */
+
+// Arrow key -> [axis, direction] for nudging the selected element
+const NUDGE = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['y', -1], ArrowDown: ['y', 1] }
+
 export function useKeyboardShortcuts({
   selectedElementId,
   selectedElement,
   deleteSelectedElement,
   updateSelectedElement,
-  handleDuplicateElement,
+  duplicateElement,
   handleUndo,
   handleRedo,
   setSelectedElementId,
@@ -49,30 +53,20 @@ export function useKeyboardShortcuts({
 
       if (!selectedElementId) return
 
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      const nudge = NUDGE[e.key]
+      if (nudge) {
+        e.preventDefault()
+        const step = e.shiftKey ? 10 : 1
+        const [axis, dir] = nudge
+        updateSelectedElement({ [axis]: (selectedElement?.[axis] || 0) + dir * step })
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         deleteSelectedElement(selectedElementId)
       } else if (e.key === 'Escape') {
         setSelectedElementId(null)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        const step = e.shiftKey ? 10 : 1
-        updateSelectedElement({ x: (selectedElement?.x || 0) - step })
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        const step = e.shiftKey ? 10 : 1
-        updateSelectedElement({ x: (selectedElement?.x || 0) + step })
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        const step = e.shiftKey ? 10 : 1
-        updateSelectedElement({ y: (selectedElement?.y || 0) - step })
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        const step = e.shiftKey ? 10 : 1
-        updateSelectedElement({ y: (selectedElement?.y || 0) + step })
       } else if (e.key === 'd' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
-        handleDuplicateElement(selectedElementId)
+        duplicateElement(selectedElementId)
       }
     }
 
@@ -83,7 +77,7 @@ export function useKeyboardShortcuts({
     selectedElement,
     deleteSelectedElement,
     updateSelectedElement,
-    handleDuplicateElement,
+    duplicateElement,
     handleUndo,
     handleRedo,
     setSelectedElementId,

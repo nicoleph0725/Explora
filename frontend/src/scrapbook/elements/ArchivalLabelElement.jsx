@@ -1,3 +1,4 @@
+import FitTextMeasure from './FitTextMeasure'
 import EditableText from './EditableText'
 import { useFitText } from './useFitText'
 
@@ -25,22 +26,14 @@ export default function ArchivalLabelElement({ el, editable, onUpdate }) {
       style={{ backgroundColor: bg, color: textColor }}
       className="archival-label-notched p-1.5 shadow-md w-full h-full flex select-none"
     >
-      <div
-        ref={measureRef}
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          top: -9999,
-          left: -9999,
-          width: `${safeW}px`,
-          visibility: 'hidden',
-          pointerEvents: 'none',
-          lineHeight: 1.15,
-        }}
-        className="whitespace-pre-line font-mono uppercase font-bold tracking-wider text-center"
+      <FitTextMeasure
+        measureRef={measureRef}
+        width={safeW}
+        lineHeight={1.15}
+        className="font-mono uppercase font-bold tracking-wider text-center"
       >
         {text}
-      </div>
+      </FitTextMeasure>
 
       <div
         style={{ borderColor }}

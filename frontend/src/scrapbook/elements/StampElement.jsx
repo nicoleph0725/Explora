@@ -1,3 +1,4 @@
+import FitTextMeasure from './FitTextMeasure'
 import EditableText from './EditableText'
 import { STAMP_SAFE_BOXES, useFitText } from './useFitText'
 
@@ -239,23 +240,14 @@ export default function StampElement({ el, editable, onUpdate }) {
       style={{ color }}
       className="relative w-full h-full flex items-center justify-center select-none font-mono uppercase tracking-wider font-bold opacity-90"
     >
-      {/* Hidden measuring element styled identically for binary-search text fit */}
-      <div
-        ref={measureRef}
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          top: -9999,
-          left: -9999,
-          width: `${safeW}px`,
-          visibility: 'hidden',
-          pointerEvents: 'none',
-          lineHeight: 1.15,
-        }}
-        className="whitespace-pre-line font-mono uppercase tracking-wider font-bold text-center break-words"
+      <FitTextMeasure
+        measureRef={measureRef}
+        width={safeW}
+        lineHeight={1.15}
+        className="font-mono uppercase tracking-wider font-bold text-center break-words"
       >
         {el.text}
-      </div>
+      </FitTextMeasure>
 
       {/* Inline SVG stamp geometry */}
       <svg

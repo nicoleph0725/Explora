@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 
-export const NARROW_BREAKPOINT = 900
-export const TURN_DURATION_MS = 750
+const NARROW_BREAKPOINT = 900
+const TURN_DURATION_MS = 750
+
+// Spread 0 is [endpaper, page 0]; spread s >= 1 is [page 2s-1, page 2s]
+const spreadOfPage = (pageIdx) => (pageIdx === 0 ? 0 : Math.floor((pageIdx + 1) / 2))
+const firstPageOfSpread = (spreadIdx) => (spreadIdx === 0 ? 0 : 2 * spreadIdx - 1)
 
 /**
  * Manages book spread / single-page navigation, responsive breakpoint,
@@ -53,9 +57,8 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
   // Clamp index if pageCount shrinks
   const clampedPageIndex = Math.min(currentPageIndex, totalPages - 1)
 
-  // Convert current page index to spread index: page 0 -> spread 0; page 1,2 -> spread 1; page 3,4 -> spread 2
   const spreadCount = Math.floor(totalPages / 2) + 1
-  const spreadIndex = clampedPageIndex === 0 ? 0 : Math.floor((clampedPageIndex + 1) / 2)
+  const spreadIndex = spreadOfPage(clampedPageIndex)
 
   const canPrev = isSinglePage ? clampedPageIndex > 0 : spreadIndex > 0
   const canNext = isSinglePage ? clampedPageIndex < totalPages - 1 : spreadIndex < spreadCount - 1
@@ -103,31 +106,23 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     [clampedPageIndex, prefersReducedMotion, spreadIndex]
   )
 
-  const goNext = useCallback(() => {
-    if (!canNext || turnState) return
-    if (isSinglePage) {
-      const nextIdx = clampedPageIndex + 1
-      const nextSpread = nextIdx === 0 ? 0 : Math.floor((nextIdx + 1) / 2)
-      startNavigation('next', nextIdx, nextSpread)
-    } else {
-      const nextSpread = spreadIndex + 1
-      const nextIdx = 2 * nextSpread - 1
-      startNavigation('next', nextIdx, nextSpread)
-    }
-  }, [canNext, turnState, isSinglePage, clampedPageIndex, spreadIndex, startNavigation])
-
-  const goPrev = useCallback(() => {
-    if (!canPrev || turnState) return
-    if (isSinglePage) {
-      const prevIdx = clampedPageIndex - 1
-      const prevSpread = prevIdx === 0 ? 0 : Math.floor((prevIdx + 1) / 2)
-      startNavigation('prev', prevIdx, prevSpread)
-    } else {
-      const prevSpread = spreadIndex - 1
-      const prevIdx = prevSpread === 0 ? 0 : 2 * prevSpread - 1
-      startNavigation('prev', prevIdx, prevSpread)
-    }
-  }, [canPrev, turnState, isSinglePage, clampedPageIndex, spreadIndex, startNavigation])
+  // Turn one page (single-page mode) or one spread, forwards (+1) or backwards (-1)
+  const turn = useCallback(
+    (step) => {
+      if (turnState || !(step > 0 ? canNext : canPrev)) return
+      const direction = step > 0 ? 'next' : 'prev'
+      if (isSinglePage) {
+        const nextIdx = clampedPageIndex + step
+        startNavigation(direction, nextIdx, spreadOfPage(nextIdx))
+      } else {
+        const nextSpread = spreadIndex + step
+        startNavigation(direction, firstPageOfSpread(nextSpread), nextSpread)
+      }
+    },
+    [canNext, canPrev, turnState, isSinglePage, clampedPageIndex, spreadIndex, startNavigation]
+  )
+  const goNext = useCallback(() => turn(1), [turn])
+  const goPrev = useCallback(() => turn(-1), [turn])
 
   useEffect(() => {
     if (disableKeys) return
@@ -162,8 +157,6 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     isSinglePage,
     prefersReducedMotion,
     currentPageIndex: clampedPageIndex,
-    spreadIndex,
-    spreadCount,
     leftIndex,
     rightIndex,
     getSpreadIndices,

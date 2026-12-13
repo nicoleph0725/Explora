@@ -10,7 +10,7 @@ from sqlmodel.pool import StaticPool
 import models  # Registers SQLModel tables in metadata
 from main import app
 from database import get_session
-from auth.sign_up import get_password_hash, create_access_token
+from auth.accounts import get_password_hash, create_access_token
 from models import User
 
 # In-memory SQLite database for isolated, fast test execution
@@ -57,7 +57,6 @@ def test_user_fixture(session: Session) -> User:
     user = User(
         id=uuid.uuid4(),
         email="testuser@example.com",
-        username="testuser",
         full_name="Test User",
         hashed_password=get_password_hash("testpassword123"),
         created_at=datetime.now(timezone.utc),

@@ -1,6 +1,6 @@
 /** Builds canvas elements from uploaded MediaAssets (see GET/POST /media). */
 
-const randomTilt = (range) => Math.floor(Math.random() * (range * 2 + 1)) - range
+import { randomTilt } from '../scrapbook/utils/randomTilt'
 
 const VIDEO_WIDTH = 300
 const VIDEO_CHROME = { horizontal: 16, vertical: 52 } // film-frame padding + caption row

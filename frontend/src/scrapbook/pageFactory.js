@@ -1,4 +1,5 @@
 /** Factories for new pages (ids are client-side only; the backend assigns real ones). */
+import { DEFAULT_PAGE_BG } from './utils/canvasPatterns'
 
 export const newId = (prefix) => `${prefix}-${crypto.randomUUID()}`
 
@@ -8,7 +9,7 @@ export function createPage(pageNumber) {
     id: newId('page'),
     pageNumber,
     title: `Page ${pageNumber}`,
-    bgColor: '#FAF6F0',
+    bgColor: DEFAULT_PAGE_BG,
     bgPattern: 'plain',
     elements: [
       {

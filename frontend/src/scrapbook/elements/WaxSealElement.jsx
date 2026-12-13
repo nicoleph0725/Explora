@@ -1,3 +1,4 @@
+import FitTextMeasure from './FitTextMeasure'
 import EditableText from './EditableText'
 import { useFitText } from './useFitText'
 
@@ -28,22 +29,9 @@ export default function WaxSealElement({ el, editable, onUpdate }) {
       }}
       className="relative rounded-full border-4 shadow-lg flex items-center justify-center font-serif font-bold select-none w-full h-full"
     >
-      <div
-        ref={measureRef}
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          top: -9999,
-          left: -9999,
-          width: `${safeW}px`,
-          visibility: 'hidden',
-          pointerEvents: 'none',
-          lineHeight: 1.1,
-        }}
-        className="whitespace-pre-line font-serif font-bold text-center"
-      >
+      <FitTextMeasure measureRef={measureRef} width={safeW} lineHeight={1.1} className="font-serif font-bold text-center">
         {label}
-      </div>
+      </FitTextMeasure>
 
       {/* Inner embossed brass ring */}
       <div

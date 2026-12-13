@@ -2,6 +2,7 @@ import { useMemo, useState, useCallback } from 'react'
 import { MEDIA_ELEMENT_TYPES } from '../scrapbook/elements/elementRegistry'
 import { createPage } from '../scrapbook/pageFactory'
 import LoadingScreen from '../ui/LoadingScreen'
+import WorkbenchTexture from '../ui/WorkbenchTexture'
 import { ChevronLeftIcon, ChevronRightIcon, EditIcon } from '../ui/icons'
 import BookSpread from './BookSpread'
 import MediaLightbox from './MediaLightbox'
@@ -65,15 +66,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
 
   return (
     <div className="min-h-screen h-screen bg-[#23201d] text-beige-light flex flex-col font-sans select-none overflow-hidden relative">
-      {/* Subtle Workbench Dot Texture */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 opacity-15 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(#C5A880 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
+      <WorkbenchTexture />
 
       {/* Top Bar */}
       <header className="relative z-20 px-5 py-3 flex items-center justify-between border-b border-maroon-dark/80 bg-[#1a1715]/85 backdrop-blur-xs shrink-0">
@@ -130,7 +123,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
           getSpreadIndices={getSpreadIndices}
           turnState={turnState}
           journalTitle={journal.title}
-          journalDestination={journal.destination || journal.country}
+          journalDestination={journal.destination}
           onOpenMedia={handleOpenMedia}
         />
       </main>

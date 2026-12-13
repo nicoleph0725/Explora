@@ -81,7 +81,7 @@ function JournalPage({
   return (
     <div
       style={{
-        ...getPatternBg(page.bgPattern, page.bgColor || '#FAF6F0'),
+        ...getPatternBg(page.bgPattern, page.bgColor),
         width: PAGE_WIDTH,
         height: PAGE_HEIGHT,
       }}

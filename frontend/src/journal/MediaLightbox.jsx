@@ -30,20 +30,18 @@ export default function MediaLightbox({ items, currentIndex, onNavigate, onClose
 
   // Handle Escape and Left/Right arrow keys exclusively inside the lightbox
   useEffect(() => {
+    const actions = {
+      Escape: onClose,
+      ArrowRight: () => canNext && onNavigate(currentIndex + 1),
+      ArrowLeft: () => canPrev && onNavigate(currentIndex - 1),
+    }
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        onClose()
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        e.stopPropagation()
-        if (canNext) onNavigate(currentIndex + 1)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        e.stopPropagation()
-        if (canPrev) onNavigate(currentIndex - 1)
-      }
+      const action = actions[e.key]
+      if (!action) return
+      // Capture phase + stopPropagation keeps the viewer's own page-turn keys from firing too
+      e.preventDefault()
+      e.stopPropagation()
+      action()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)

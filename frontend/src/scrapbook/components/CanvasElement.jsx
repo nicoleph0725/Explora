@@ -3,30 +3,14 @@ import { CloseIcon } from '../../ui/icons'
 import ElementContent from '../elements/ElementContent'
 import { getElementBoxStyle } from '../elements/elementBox'
 
-// Helper to compute directional cursor based on handle position and current element rotation
+const HANDLE_ANGLES = { ne: 45, se: 135, sw: 225, nw: 315 }
+// Resize cursors for each 45° step, repeating every 180°
+const RESIZE_CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize']
+
+/** The resize cursor pointing the way a corner handle actually faces once the element is rotated */
 function getRotatedCursor(handle, rotation = 0) {
-  const baseAngles = {
-    n: 0,
-    ne: 45,
-    e: 90,
-    se: 135,
-    s: 180,
-    sw: 225,
-    w: 270,
-    nw: 315,
-  }
-  const base = baseAngles[handle] ?? 0
-  const total = (((base + rotation) % 360) + 360) % 360
-  if ((total >= 337.5 || total < 22.5) || (total >= 157.5 && total < 202.5)) {
-    return 'ns-resize'
-  }
-  if ((total >= 22.5 && total < 67.5) || (total >= 202.5 && total < 247.5)) {
-    return 'nesw-resize'
-  }
-  if ((total >= 67.5 && total < 112.5) || (total >= 247.5 && total < 292.5)) {
-    return 'ew-resize'
-  }
-  return 'nwse-resize'
+  const angle = (((HANDLE_ANGLES[handle] + rotation) % 360) + 360) % 360
+  return RESIZE_CURSORS[Math.round(angle / 45) % 4]
 }
 
 const CORNER_HANDLES = [

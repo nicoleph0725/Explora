@@ -1,7 +1,9 @@
 import { memo } from 'react'
 import CanvasElement from './CanvasElement'
 import AddPageButton from './AddPageButton'
+import WorkbenchTexture from '../../ui/WorkbenchTexture'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '../elements/elementBox'
+import { getPatternBg } from '../utils/canvasPatterns'
 
 function ScrapbookCanvas({
   zoomLevel,
@@ -17,7 +19,6 @@ function ScrapbookCanvas({
   updateSelectedElement,
   deleteSelectedElement,
   onAddNewPage,
-  getPatternBg,
 }) {
   return (
     <main
@@ -29,14 +30,7 @@ function ScrapbookCanvas({
         }
       }}
     >
-      {/* Subtle workbench texture background */}
-      <div
-        className="absolute inset-0 opacity-15 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(#C5A880 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      ></div>
+      <WorkbenchTexture />
 
       {/* Canvas Wrapper Container with Scaling */}
       <div
@@ -62,7 +56,7 @@ function ScrapbookCanvas({
           <div
             ref={canvasRef}
             style={{
-              ...getPatternBg(activePage?.bgPattern, activePage?.bgColor || '#FAF6F0'),
+              ...getPatternBg(activePage?.bgPattern, activePage?.bgColor),
               width: PAGE_WIDTH,
               height: PAGE_HEIGHT,
             }}

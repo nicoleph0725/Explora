@@ -12,10 +12,8 @@ class User(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     email: str = Field(unique=True, index=True)
-    username: Optional[str] = Field(default=None, unique=True, index=True)
     full_name: Optional[str] = Field(default=None)
     hashed_password: str
-    avatar_url: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -35,9 +33,6 @@ class Journal(SQLModel, table=True):
     description: Optional[str] = None
     cover_image_url: Optional[str] = None
     destination: Optional[str] = None  # e.g., "Kyoto, Japan"
-    start_date: Optional[datetime] = None
-    end_date: Optional[datetime] = None
-    is_public: bool = Field(default=False)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -59,14 +54,13 @@ class Page(SQLModel, table=True):
     journal_id: uuid.UUID = Field(foreign_key="journals.id", index=True)
     page_number: int = Field(index=True)  # Order of page in the slideshow
 
-    # Template tracking (e.g. "blank", "polaroid_grid", "trip_recap", "video_focus")
+    # Background pattern chosen in the editor ("plain", "dots", "lines", "grid")
     template_id: Optional[str] = Field(default="freeform")
 
-    # Canvas background styling
+    # Background colour
     background_color: str = Field(default="#ffffff")
-    background_image_url: Optional[str] = None
 
-    # Array of canvas elements (text, photo, video, pen drawing paths)
+    # Every canvas element on the page (text, photos, videos, stickers)
     # Stored as JSON / JSONB for flexible layout & fast loading
     elements: List[Dict[str, Any]] = Field(default=[], sa_column=Column(JSON))
 

@@ -8,7 +8,7 @@ import client from './client'
  */
 
 /** POST /media/upload-url — kind: 'image' | 'video' | 'thumbnail' */
-export async function requestUploadUrl({ kind, file }) {
+async function requestUploadUrl({ kind, file }) {
   const { data } = await client.post('/media/upload-url', {
     kind,
     mime_type: file.type,
@@ -18,7 +18,7 @@ export async function requestUploadUrl({ kind, file }) {
 }
 
 /** PUTs a file to a signed upload URL. XHR (not fetch) so we get upload progress. */
-export function putToSignedUrl(uploadUrl, file, onProgress) {
+function putToSignedUrl(uploadUrl, file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', uploadUrl)
@@ -56,9 +56,4 @@ export async function listMedia({ journalId, kind } = {}) {
 export async function setVideoThumbnail(mediaId, thumbnailPath) {
   const { data } = await client.put(`/media/${mediaId}/thumbnail`, { thumbnail_path: thumbnailPath })
   return data
-}
-
-/** DELETE /media/{id} */
-export async function deleteMedia(mediaId) {
-  await client.delete(`/media/${mediaId}`)
 }

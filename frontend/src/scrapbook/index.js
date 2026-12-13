@@ -1,4 +1,1 @@
-import ScrapbookEditor from './ScrapbookEditor'
-
-export default ScrapbookEditor
-export { ScrapbookEditor }
+export { default } from './ScrapbookEditor'

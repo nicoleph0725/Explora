@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
-from auth.sign_up import router as auth_router
+from auth.accounts import router as auth_router
 from database import engine
 from journals import router as journals_router
 from media import router as media_router

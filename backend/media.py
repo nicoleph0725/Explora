@@ -18,9 +18,10 @@ from sqlmodel import Session, select
 
 import config
 import storage
-from auth.sign_up import get_current_active_user
+from auth.accounts import get_current_user
 from database import get_session
-from models import Journal, MediaAsset, User
+from journals import get_owned_journal
+from models import MediaAsset, User
 
 router = APIRouter(prefix="/media", tags=["media"])
 
@@ -88,6 +89,10 @@ def require_storage() -> None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Media storage is not configured")
 
 
+def max_mb(kind: str) -> int:
+    return MAX_BYTES[kind] // (1024 * 1024)
+
+
 def user_prefix(kind: str, user: User) -> str:
     """Images and thumbnails go in pictures/, videos in videos/, namespaced per user."""
     folder = "videos" if kind == "video" else "pictures"
@@ -108,12 +113,11 @@ def verify_upload(path: str, kind: str, user: User) -> storage.ObjectInfo:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File has not been uploaded")
 
     # Signed upload URLs cannot enforce size/type, so check the stored object itself
-    max_mb = MAX_BYTES[kind] // (1024 * 1024)
     if info.size > MAX_BYTES[kind] or info.content_type not in ALLOWED_TYPES[kind]:
         storage.delete_objects([path])
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Uploaded file is too large (max {max_mb} MB) or not a supported type",
+            f"Uploaded file is too large (max {max_mb(kind)} MB) or not a supported type",
         )
     return info
 
@@ -130,15 +134,14 @@ def get_owned_media(media_id: uuid.UUID, user: User, db: Session) -> MediaAsset:
 # ==========================================
 
 @router.post("/upload-url", response_model=UploadUrlResponse)
-def create_upload_url(data: UploadUrlRequest, current_user: User = Depends(get_current_active_user)):
+def create_upload_url(data: UploadUrlRequest, current_user: User = Depends(get_current_user)):
     """Validates the file's type/size and returns a one-object signed upload URL."""
     require_storage()
     extension = ALLOWED_TYPES[data.kind].get(data.mime_type)
     if extension is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unsupported file type: {data.mime_type}")
-    max_mb = MAX_BYTES[data.kind] // (1024 * 1024)
     if data.file_size > MAX_BYTES[data.kind]:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"File is too large (max {max_mb} MB)")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"File is too large (max {max_mb(data.kind)} MB)")
 
     path = f"{user_prefix(data.kind, current_user)}{uuid.uuid4()}.{extension}"
     try:
@@ -151,15 +154,13 @@ def create_upload_url(data: UploadUrlRequest, current_user: User = Depends(get_c
 @router.post("", response_model=MediaRead, status_code=status.HTTP_201_CREATED)
 def register_media(
     data: MediaCreate,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Records an uploaded file (call after the browser finished uploading it)."""
     require_storage()
     if data.journal_id is not None:
-        journal = db.get(Journal, data.journal_id)
-        if not journal or journal.user_id != current_user.id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Scrapbook journal not found")
+        get_owned_journal(data.journal_id, current_user, db)
 
     info = verify_upload(data.storage_path, data.kind, current_user)
     thumbnail_path = data.thumbnail_path if data.kind == "video" else None
@@ -190,7 +191,7 @@ def register_media(
 def list_media(
     journal_id: Optional[uuid.UUID] = Query(default=None),
     kind: Optional[Literal["image", "video"]] = Query(default=None),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """The user's uploads, newest first; optionally filtered to one journal or kind."""
@@ -206,7 +207,7 @@ def list_media(
 def set_video_thumbnail(
     media_id: uuid.UUID,
     data: ThumbnailUpdate,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     """Sets a video's poster image (a captured frame or a custom image)."""
@@ -231,7 +232,7 @@ def set_video_thumbnail(
 @router.delete("/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_media(
     media_id: uuid.UUID,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ):
     asset = get_owned_media(media_id, current_user, db)

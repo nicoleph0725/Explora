@@ -92,6 +92,30 @@ function BookSpread({
   const scaledWidth = Math.round((spreadWidth + 36) * scale)
   const scaledHeight = Math.round((PAGE_HEIGHT + 28) * scale)
 
+  // Pages are only clickable (to open media) while nothing is turning
+  const renderPage = (idx, side, interactive = !turnState) => (
+    <JournalPage
+      page={pageAt(idx)}
+      pageIndex={idx}
+      totalPages={totalPages}
+      side={side}
+      journalTitle={journalTitle}
+      journalDestination={journalDestination}
+      onOpenMedia={interactive ? onOpenMedia : undefined}
+      interactive={interactive}
+    />
+  )
+
+  // The turning sheet: `front` shows the page being turned away, `back` the page it reveals
+  const renderFlipLeaf = (className, front, back) => (
+    <div aria-hidden="true" className={`journal-flip-leaf ${className}`}>
+      <div className="journal-flip-face journal-flip-front">{front}</div>
+      <div className="journal-flip-face journal-flip-back">{back}</div>
+    </div>
+  )
+
+  const isNext = flipDirection === 'next'
+
   return (
     <div
       style={{ width: scaledWidth, height: scaledHeight }}
@@ -120,48 +144,14 @@ function BookSpread({
               prefersReducedMotion ? 'transition-opacity duration-200' : ''
             }`}
           >
-            <JournalPage
-              page={pageAt(singleBaseIdx)}
-              pageIndex={singleBaseIdx}
-              totalPages={totalPages}
-              side="single"
-              journalTitle={journalTitle}
-              journalDestination={journalDestination}
-              onOpenMedia={onOpenMedia}
-              interactive={!turnState}
-            />
+            {renderPage(singleBaseIdx, 'single')}
 
-            {turnState && (
-              <div
-                aria-hidden="true"
-                className={`journal-flip-leaf journal-flip-single ${
-                  flipDirection === 'next' ? 'journal-flip-single-next' : 'journal-flip-single-prev'
-                }`}
-              >
-                <div className="journal-flip-face journal-flip-front">
-                  <JournalPage
-                    page={pageAt(singleFlipFrontIdx)}
-                    pageIndex={singleFlipFrontIdx}
-                    totalPages={totalPages}
-                    side="single"
-                    journalTitle={journalTitle}
-                    journalDestination={journalDestination}
-                    interactive={false}
-                  />
-                </div>
-                <div className="journal-flip-face journal-flip-back">
-                  <JournalPage
-                    page={pageAt(singleFlipBackIdx)}
-                    pageIndex={singleFlipBackIdx}
-                    totalPages={totalPages}
-                    side="single"
-                    journalTitle={journalTitle}
-                    journalDestination={journalDestination}
-                    interactive={false}
-                  />
-                </div>
-              </div>
-            )}
+            {turnState &&
+              renderFlipLeaf(
+                `journal-flip-single ${isNext ? 'journal-flip-single-next' : 'journal-flip-single-prev'}`,
+                renderPage(singleFlipFrontIdx, 'single', false),
+                renderPage(singleFlipBackIdx, 'single', false)
+              )}
           </div>
         ) : (
           <div
@@ -170,44 +160,22 @@ function BookSpread({
           >
             {/* Left Static Page */}
             <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-              <JournalPage
-                page={pageAt(baseLeftIdx)}
-                pageIndex={baseLeftIdx}
-                totalPages={totalPages}
-                side="left"
-                journalTitle={journalTitle}
-                journalDestination={journalDestination}
-                onOpenMedia={onOpenMedia}
-                interactive={!turnState}
-              />
+              {renderPage(baseLeftIdx, 'left')}
               {turnState && (
                 <div
                   aria-hidden="true"
-                  className={`journal-under-shadow ${
-                    flipDirection === 'next' ? 'journal-under-shadow-left' : 'journal-under-shadow-reveal'
-                  }`}
+                  className={`journal-under-shadow ${isNext ? 'journal-under-shadow-left' : 'journal-under-shadow-reveal'}`}
                 />
               )}
             </div>
 
             {/* Right Static Page */}
             <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-              <JournalPage
-                page={pageAt(baseRightIdx)}
-                pageIndex={baseRightIdx}
-                totalPages={totalPages}
-                side="right"
-                journalTitle={journalTitle}
-                journalDestination={journalDestination}
-                onOpenMedia={onOpenMedia}
-                interactive={!turnState}
-              />
+              {renderPage(baseRightIdx, 'right')}
               {turnState && (
                 <div
                   aria-hidden="true"
-                  className={`journal-under-shadow ${
-                    flipDirection === 'next' ? 'journal-under-shadow-reveal' : 'journal-under-shadow-right'
-                  }`}
+                  className={`journal-under-shadow ${isNext ? 'journal-under-shadow-reveal' : 'journal-under-shadow-right'}`}
                 />
               )}
             </div>
@@ -215,38 +183,12 @@ function BookSpread({
             {/* Center Spine Seam with Dashed Gold Thread */}
             <div aria-hidden="true" className="journal-spine-seam" />
 
-            {/* 3D Flipping Sheet */}
-            {turnState && (
-              <div
-                aria-hidden="true"
-                className={`journal-flip-leaf ${
-                  flipDirection === 'next' ? 'journal-flip-next' : 'journal-flip-prev'
-                }`}
-              >
-                <div className="journal-flip-face journal-flip-front">
-                  <JournalPage
-                    page={pageAt(flipFrontIdx)}
-                    pageIndex={flipFrontIdx}
-                    totalPages={totalPages}
-                    side={flipDirection === 'next' ? 'right' : 'left'}
-                    journalTitle={journalTitle}
-                    journalDestination={journalDestination}
-                    interactive={false}
-                  />
-                </div>
-                <div className="journal-flip-face journal-flip-back">
-                  <JournalPage
-                    page={pageAt(flipBackIdx)}
-                    pageIndex={flipBackIdx}
-                    totalPages={totalPages}
-                    side={flipDirection === 'next' ? 'left' : 'right'}
-                    journalTitle={journalTitle}
-                    journalDestination={journalDestination}
-                    interactive={false}
-                  />
-                </div>
-              </div>
-            )}
+            {turnState &&
+              renderFlipLeaf(
+                isNext ? 'journal-flip-next' : 'journal-flip-prev',
+                renderPage(flipFrontIdx, isNext ? 'right' : 'left', false),
+                renderPage(flipBackIdx, isNext ? 'left' : 'right', false)
+              )}
           </div>
         )}
       </div>
@@ -255,4 +197,3 @@ function BookSpread({
 }
 
 export default memo(BookSpread)
-

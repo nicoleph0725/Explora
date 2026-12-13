@@ -15,7 +15,6 @@ import { useElementTransform } from './hooks/useElementTransform'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePageActions } from './hooks/usePageActions'
 import { useElementActions } from './hooks/useElementActions'
-import { getPatternBg } from './utils/canvasPatterns'
 import { createPage } from './pageFactory'
 
 /**
@@ -188,7 +187,7 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
     selectedElement,
     deleteSelectedElement,
     updateSelectedElement,
-    handleDuplicateElement: duplicateElement,
+    duplicateElement,
     handleUndo,
     handleRedo,
     setSelectedElementId,
@@ -254,7 +253,6 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
           updateSelectedElement={updateSelectedElement}
           deleteSelectedElement={deleteSelectedElement}
           onAddNewPage={handleAddNewPage}
-          getPatternBg={getPatternBg}
         />
       </div>
 

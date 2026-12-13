@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # Since .env is gitignored, provide dummy environment variables
-    # so database.py and sign_up.py don't crash when imported in CI.
+    # so database.py and auth/accounts.py don't crash when imported in CI.
     # conftest.py routes all actual test queries to in-memory SQLite.
     env:
       DATABASE_URL: sqlite:///dummy.db

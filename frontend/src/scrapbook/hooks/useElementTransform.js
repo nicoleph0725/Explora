@@ -22,43 +22,36 @@ export function useElementTransform({
   const [transformState, setTransformState] = useState(null)
   const animFrameRef = useRef(null)
 
-  // Helper to bring clicked element to the top layer (no-op if already on top)
-  const bringElementToTop = useCallback(
-    (elId) => {
-      const curPages = pagesRef.current
-      const curActivePage = curPages[activePageIndex] || curPages[0]
-      const elements = curActivePage?.elements || []
-      const target = elements.find((item) => item.id === elId)
-      if (!target) return
-
-      let maxZ = 1
-      let countAtMax = 0
-      for (let i = 0; i < elements.length; i++) {
-        const z = elements[i].zIndex || 1
-        if (z > maxZ) {
-          maxZ = z
-          countAtMax = 1
-        } else if (z === maxZ) {
-          countAtMax++
-        }
-      }
-
-      if ((target.zIndex || 1) === maxZ && countAtMax === 1) return
-
-      const newZ = maxZ + 1
-      const updated = curPages.map((pg, pIdx) => {
+  // Live update of one element on the active page. Not added to undo history:
+  // a whole drag becomes one history entry on mouse up.
+  const patchElement = useCallback(
+    (elId, patch) => {
+      const updated = pagesRef.current.map((pg, pIdx) => {
         if (pIdx !== activePageIndex) return pg
-        return {
-          ...pg,
-          elements: pg.elements.map((item) =>
-            item.id === elId ? { ...item, zIndex: newZ } : item
-          ),
-        }
+        return { ...pg, elements: pg.elements.map((item) => (item.id === elId ? { ...item, ...patch } : item)) }
       })
       pagesRef.current = updated
       setPages(updated)
     },
     [activePageIndex, pagesRef, setPages]
+  )
+
+  // Bring the pressed element to the top layer (no-op if it is already the only one on top)
+  const bringElementToTop = useCallback(
+    (elId) => {
+      const curPages = pagesRef.current
+      const elements = (curPages[activePageIndex] || curPages[0])?.elements || []
+      const target = elements.find((item) => item.id === elId)
+      if (!target) return
+
+      const zs = elements.map((item) => item.zIndex || 1)
+      const maxZ = Math.max(1, ...zs)
+      const countAtMax = zs.filter((z) => z === maxZ).length
+      if ((target.zIndex || 1) === maxZ && countAtMax === 1) return
+
+      patchElement(elId, { zIndex: maxZ + 1 })
+    },
+    [activePageIndex, pagesRef, patchElement]
   )
 
   // 1. Start Drag Move
@@ -157,80 +150,17 @@ export function useElementTransform({
 
       animFrameRef.current = requestAnimationFrame(() => {
         const scale = zoomLevel / 100
+        const { id, type } = transformState
 
-        // 1. DRAG MOVE
-        if (transformState.type === 'move') {
+        if (type === 'move') {
           const { newX, newY } = calculateMoveStep({ clientX, clientY, scale, transformState })
-
-          const updated = pagesRef.current.map((pg, pIdx) => {
-            if (pIdx !== activePageIndex) return pg
-            return {
-              ...pg,
-              elements: pg.elements.map((el) => {
-                if (el.id === transformState.id) {
-                  return { ...el, x: newX, y: newY }
-                }
-                return el
-              }),
-            }
-          })
-          pagesRef.current = updated
-          setPages(updated)
-        }
-
-        // 2. DRAG ROTATE
-        else if (transformState.type === 'rotate') {
-          const newRotation = calculateRotateStep({ clientX, clientY, shiftKey, transformState })
-
-          const updated = pagesRef.current.map((pg, pIdx) => {
-            if (pIdx !== activePageIndex) return pg
-            return {
-              ...pg,
-              elements: pg.elements.map((el) => {
-                if (el.id === transformState.id) {
-                  return { ...el, rotation: newRotation }
-                }
-                return el
-              }),
-            }
-          })
-          pagesRef.current = updated
-          setPages(updated)
-        }
-
-        // 3. DRAG CORNER RESIZE
-        else if (transformState.type === 'resize') {
-          if (!canvasRef.current) return
+          patchElement(id, { x: newX, y: newY })
+        } else if (type === 'rotate') {
+          patchElement(id, { rotation: calculateRotateStep({ clientX, clientY, shiftKey, transformState }) })
+        } else if (type === 'resize' && canvasRef.current) {
           const canvasRect = canvasRef.current.getBoundingClientRect()
-
-          const { newX, newY, newW, newH } = calculateResizeStep({
-            clientX,
-            clientY,
-            canvasRect,
-            scale,
-            transformState,
-          })
-
-          const updated = pagesRef.current.map((pg, pIdx) => {
-            if (pIdx !== activePageIndex) return pg
-            return {
-              ...pg,
-              elements: pg.elements.map((el) => {
-                if (el.id === transformState.id) {
-                  return {
-                    ...el,
-                    x: newX,
-                    y: newY,
-                    width: newW,
-                    height: newH,
-                  }
-                }
-                return el
-              }),
-            }
-          })
-          pagesRef.current = updated
-          setPages(updated)
+          const { newX, newY, newW, newH } = calculateResizeStep({ clientX, clientY, canvasRect, scale, transformState })
+          patchElement(id, { x: newX, y: newY, width: newW, height: newH })
         }
       })
     }
@@ -260,16 +190,7 @@ export function useElementTransform({
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)
     }
-  }, [
-    transformState,
-    activePageIndex,
-    zoomLevel,
-    canvasRef,
-    pagesRef,
-    setPages,
-    pushHistory,
-    pagesBeforeTransformRef,
-  ])
+  }, [transformState, zoomLevel, canvasRef, pagesRef, patchElement, pushHistory, pagesBeforeTransformRef])
 
   return {
     transformState,

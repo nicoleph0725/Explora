@@ -1,7 +1,7 @@
 /** Browser-side helpers for reading media metadata and capturing video frames. */
 
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-export const ACCEPTED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
+const ACCEPTED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
 export const ACCEPTED_MEDIA = [...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_VIDEO_TYPES].join(',')
 
 export const MAX_IMAGE_MB = 15
@@ -44,7 +44,7 @@ export function readImageSize(file) {
 }
 
 /** Loads a video element for a local File or a remote URL and waits for its metadata. */
-export function loadVideo(source) {
+function loadVideo(source) {
   return new Promise((resolve, reject) => {
     const video = document.createElement('video')
     video.preload = 'auto'
@@ -61,13 +61,13 @@ export function loadVideo(source) {
   })
 }
 
-export function releaseVideo(video) {
+function releaseVideo(video) {
   if (video.src.startsWith('blob:')) URL.revokeObjectURL(video.src)
   video.removeAttribute('src')
   video.load()
 }
 
-export function seekVideo(video, time) {
+function seekVideo(video, time) {
   return new Promise((resolve) => {
     const target = Math.min(Math.max(0, time), Math.max(0, (video.duration || 0) - 0.05))
     if (Math.abs(video.currentTime - target) < 0.01 && video.readyState >= 2) {

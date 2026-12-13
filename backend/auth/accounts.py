@@ -1,3 +1,4 @@
+"""Accounts: password hashing, JWT issuing and checking, and the /auth routes."""
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -36,9 +37,7 @@ class UserCreate(SQLModel):
 class UserRead(SQLModel):
     id: uuid.UUID
     email: str
-    username: Optional[str] = None
     full_name: Optional[str] = None
-    avatar_url: Optional[str] = None
     created_at: datetime
 
 
@@ -115,11 +114,6 @@ def get_current_user(token: str = Depends(oauth_2_scheme), db: Session = Depends
     return user
 
 
-# Hook for future checks (e.g. disabled accounts)
-def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
-    return current_user
-
-
 # ==========================================
 # API Routes
 # ==========================================
@@ -139,7 +133,7 @@ def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db:
 
 
 @router.get("/users/me/", response_model=UserRead)
-def read_users_me(current_user: User = Depends(get_current_active_user)):
+def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 

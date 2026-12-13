@@ -1,8 +1,12 @@
+/** Default paper colour for a page */
+export const DEFAULT_PAGE_BG = '#FAF6F0'
+
 /**
- * Generates procedural CSS background styling based on template pattern and color.
- * Supports: 'dots', 'lines', 'grid', 'plain'
+ * CSS background for a page: its paper colour plus an optional pattern
+ * ('dots', 'lines', 'grid' or 'plain').
  */
-export function getPatternBg(pattern, color) {
+export function getPatternBg(pattern, bgColor) {
+  const color = bgColor || DEFAULT_PAGE_BG
   switch (pattern) {
     case 'dots':
       return {
