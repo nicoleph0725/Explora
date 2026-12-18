@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import Navbar from './Navbar'
 import { JournalCard, NewJournalCard } from './JournalCard'
+import JournalDetailsModal from './JournalDetailsModal'
+import { createJournalWithDetails, saveJournalDetails } from './journalDetails'
 import {
   getCurrentUser,
   getErrorMessage,
@@ -9,7 +11,6 @@ import {
   getCachedJournal,
   isUUID,
   deleteJournal as apiDeleteJournal,
-  createJournal,
   syncPendingDrafts,
   TOKEN_KEY,
   USER_NAME_KEY,
@@ -81,24 +82,25 @@ export default function HomePage({
     }
   }, [])
 
-  const handleCreateNew = async () => {
-    setIsLoading(true)
+  // The details dialog: null, { mode: 'create' } or { mode: 'edit', journal }
+  const [detailsDialog, setDetailsDialog] = useState(null)
+  const closeDetails = useCallback(() => setDetailsDialog(null), [])
 
-    try {
-      const created = await createJournal({
-        title: 'New Travel Journal',
-        destination: 'My Destination',
-        description: 'Start documenting your new adventures, photos, and polaroids.',
-        cover_image_url: null,
-      })
-
-      setIsLoading(false)
-      if (created?.id) onOpenScrapbook(created)
-    } catch (err) {
-      console.error('Failed to create journal:', err)
-      setIsLoading(false)
-      alert(getErrorMessage(err, SERVER_UNREACHABLE))
+  // A new journal is only created once the dialog is saved or skipped, so closing it creates nothing
+  const createAndOpen = async (values) => {
+    const { journal, coverError } = await createJournalWithDetails(values)
+    if (coverError) {
+      alert(`Your journal was created, but the cover image could not be uploaded: ${getErrorMessage(coverError, coverError.message)}`)
     }
+    setDetailsDialog(null)
+    onOpenScrapbook(journal)
+  }
+
+  const saveDetails = async (values) => {
+    const { pages, ...updated } = await saveJournalDetails(detailsDialog.journal.id, values) // eslint-disable-line no-unused-vars
+    // List entries are summaries; keep it that way so the viewer still loads full pages
+    setJournals((prev) => prev.map((j) => (j.id === updated.id ? { ...j, ...updated } : j)))
+    setDetailsDialog(null)
   }
 
   const handleDeleteJournal = async (journalId) => {
@@ -175,16 +177,28 @@ export default function HomePage({
                 index={idx}
                 onView={onViewScrapbook}
                 onEdit={onOpenScrapbook}
+                onEditDetails={(journal) => setDetailsDialog({ mode: 'edit', journal })}
                 onDelete={handleDeleteJournal}
                 onPrefetchViewer={onPrefetchViewer}
                 onPrefetchEditor={onPrefetchEditor}
                 onPrefetchJournal={handlePrefetchJournal}
               />
             ))}
-            <NewJournalCard onClick={handleCreateNew} />
+            <NewJournalCard onClick={() => setDetailsDialog({ mode: 'create' })} />
           </div>
         )}
       </main>
+
+      {detailsDialog && (
+        <JournalDetailsModal
+          key={detailsDialog.journal?.id ?? 'new'}
+          mode={detailsDialog.mode}
+          journal={detailsDialog.journal}
+          onSubmit={detailsDialog.mode === 'create' ? createAndOpen : saveDetails}
+          onSkip={() => createAndOpen()}
+          onClose={closeDetails}
+        />
+      )}
     </div>
   )
 }

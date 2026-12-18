@@ -45,6 +45,7 @@ export {
   PencilSimple as EditIcon,
   Play as PlayIcon,
   Plus as PlusIcon,
+  SlidersHorizontal as DetailsIcon,
   Sparkle as SparkleIcon,
   Stamp as StampIcon,
   Star as StarIcon,

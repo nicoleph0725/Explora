@@ -11,14 +11,14 @@ export default function Modal({ title, onClose, children, className = '' }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-950/45 backdrop-blur-[2px] p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative bg-parchment rounded-2xl border-2 border-beige-dark shadow-2xl w-full max-w-lg ${className}`}
+        className={`relative bg-parchment rounded-2xl shadow-2xl w-full max-w-lg ${className}`}
       >
         <header className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-dashed border-beige-dark">
           <h2 className="font-serif text-lg font-bold text-maroon-dark">{title}</h2>

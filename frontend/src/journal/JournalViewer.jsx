@@ -124,6 +124,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
           turnState={turnState}
           journalTitle={journal.title}
           journalDestination={journal.destination}
+          journalDescription={journal.description}
           onOpenMedia={handleOpenMedia}
         />
       </main>

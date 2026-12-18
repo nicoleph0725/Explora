@@ -45,6 +45,7 @@ function BookSpread({
   turnState,
   journalTitle,
   journalDestination,
+  journalDescription,
   onOpenMedia,
 }) {
   const totalPages = pages.length
@@ -101,6 +102,7 @@ function BookSpread({
       side={side}
       journalTitle={journalTitle}
       journalDestination={journalDestination}
+      journalDescription={journalDescription}
       onOpenMedia={interactive ? onOpenMedia : undefined}
       interactive={interactive}
     />

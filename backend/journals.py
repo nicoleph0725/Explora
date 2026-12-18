@@ -20,6 +20,11 @@ DEFAULT_PATTERN = "plain"
 # inline base64 ("data:...") payloads are rejected instead of bloating the DB.
 MEDIA_FIELDS = ("imageUrl", "videoUrl", "posterUrl")
 
+UNTITLED = "Untitled"
+MAX_TITLE_LENGTH = 120
+MAX_DESTINATION_LENGTH = 120
+MAX_DESCRIPTION_LENGTH = 600
+
 
 # ==========================================
 # Schemas (Data Transfer Objects)
@@ -56,19 +61,29 @@ class PageIn(BaseModel):
         )
 
 
-class JournalCreate(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
+class JournalDetails(BaseModel):
+    """The editable details shown on a journal's card and first page. Blank fields are stored as empty."""
+
+    title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
+    destination: Optional[str] = Field(default=None, max_length=MAX_DESTINATION_LENGTH)
+    description: Optional[str] = Field(default=None, max_length=MAX_DESCRIPTION_LENGTH)
     cover_image_url: Optional[str] = None
-    destination: Optional[str] = None
+
+    @field_validator("title", "destination", "description", "cover_image_url", mode="before")
+    @classmethod
+    def blank_to_none(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+
+class JournalCreate(JournalDetails):
     pages: Optional[List[PageIn]] = None
 
 
-class JournalUpdate(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    cover_image_url: Optional[str] = None
-    destination: Optional[str] = None
+class JournalUpdate(JournalDetails):
+    pass
 
 
 class PagesSyncRequest(BaseModel):
@@ -165,13 +180,13 @@ def create_journal(
 ):
     """Create a journal with the given pages, or a single welcome page."""
     now = datetime.now(timezone.utc)
-    title = data.title or "New Travel Journal"
+    title = data.title or UNTITLED
     journal = Journal(
         user_id=current_user.id,
         title=title,
         description=data.description,
         cover_image_url=data.cover_image_url,
-        destination=data.destination or "My Journey",
+        destination=data.destination,
         created_at=now,
         updated_at=now,
     )
@@ -206,7 +221,10 @@ def update_journal_metadata(
 ):
     """Update title, destination, description, or cover image."""
     journal = get_owned_journal(journal_id, current_user, db)
-    for field, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    if "title" in changes:
+        changes["title"] = changes["title"] or UNTITLED  # the title column is required
+    for field, value in changes.items():
         setattr(journal, field, value)
     journal.updated_at = datetime.now(timezone.utc)
     db.add(journal)

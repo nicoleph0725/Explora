@@ -9,6 +9,7 @@ A digital travel journal: build scrapbook-style pages from photos, videos, stick
 - **Free-form canvas editor:** drag, resize, rotate and layer photos, videos, stickers and text on each page, with undo/redo and keyboard shortcuts.
 - **Autosave that survives a refresh:** every edit is backed up to localStorage straight away and synced to the backend after a 700ms debounce, so a refresh, a closed tab or an expired login doesn't lose work.
 - **Photo and video uploads:** files go straight from the browser to Supabase Storage through signed upload URLs. Videos get a poster image, either a captured frame or a custom upload.
+- **Journal details:** each journal has a name, destination, description and cover image, set when it's created (or skipped, giving an "Untitled" journal) and editable from its card. They appear on the card and on the journal's first page.
 - **Journal viewer:** read a finished journal as a two-page book spread, with a lightbox for media.
 - **Accounts:** sign-up and login with JWT bearer tokens. Each user only sees their own journals and media.
 
@@ -121,10 +122,50 @@ npm run dev                    # http://localhost:5173
 docker compose up --build      # needs backend/.env
 ```
 
+## Deploying
+
+The database and file storage already live on Supabase, so deploying means hosting two things: the FastAPI backend (any host that builds a Dockerfile, e.g. Render, Railway or Fly.io) and the React frontend as static files (e.g. Vercel, Netlify or Cloudflare Pages). These hosts serve HTTPS automatically; use the `https://` URLs everywhere below.
+
+### Environment variables
+
+**Backend** (set on the backend host; see `backend/.env.example`):
+
+| Variable | Notes |
+| --- | --- |
+| `DATABASE_URL` | Use Supabase's **connection pooler** string (Project Settings → Database). The direct connection is IPv6-only and many hosts can't reach it. |
+| `SECRET_KEY` | A new long random value, not the one used locally: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it logs everyone out once. |
+| `ALGORITHM` | `HS256` |
+| `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_BUCKET` | Storage settings. `SUPABASE_KEY` is the **secret** key and must only ever be set on the backend. |
+| `CORS_ORIGINS` | The frontend's origin, e.g. `https://explora.vercel.app` (comma-separate several; no trailing slash). Localhost is always allowed. |
+| `DEBUG` | `false` (or unset). It enables `/debug/latency` and latency logging. |
+
+**Frontend** (set on the static host as a **build-time** variable; Vite bakes it into the bundle, so changing it needs a rebuild):
+
+| Variable | Notes |
+| --- | --- |
+| `VITE_API_URL` | The backend's URL, e.g. `https://explora-api.onrender.com` |
+
+### Steps
+
+1. **Backend:** create a service from the `backend/` folder using its Dockerfile and set the variables above (leave `CORS_ORIGINS` for step 3). On start the container runs `alembic upgrade head`, so migrations apply automatically on every deploy. Check `https://<backend>/health` returns `{"status": "ok"}`.
+2. **Frontend:** create a site from the `frontend/` folder with build command `npm run build` and output directory `dist`, and set `VITE_API_URL` to the backend URL.
+3. **CORS:** set `CORS_ORIGINS` on the backend to the frontend's URL and restart the backend.
+4. Sign up on the live site and create a journal with a photo to check auth, the database and storage end to end.
+
+### Database security (RLS)
+
+Supabase exposes every table through its auto-generated REST API, which anyone with the project URL and public anon key can call. Explora doesn't use that API (the browser only talks to FastAPI), so migration `0004` enables Row Level Security on every table with **no policies**. That denies the public API all access, while the backend, which connects as the tables' owner, is unaffected. Don't add policies unless the frontend starts querying Supabase directly, and **enable RLS in the migration of any table you add later**.
+
+### Notes
+
+- Local development and production share one database unless you create a second Supabase project for production. If they share one, test data appears in the live app and migrations run against live data as soon as you start the backend locally.
+- Render's free tier sleeps when idle, so the first request after a break can take 30–50 seconds.
+- `docker compose` is for local development only: its frontend container runs the Vite dev server.
+
 ## Testing
 
 ```bash
-cd backend && pytest -v        # 30 tests: auth, journals, media, validation
+cd backend && pytest -v        # 34 tests: auth, journals, media, validation
 cd frontend && npm test        # 19 Vitest tests: autosave hook, local drafts
 npm run bench:autosave         # prints the debounce benchmark table
 ```
@@ -133,7 +174,7 @@ Backend tests run against in-memory SQLite, and Supabase is replaced with an in-
 
 ## Known limitations
 
-These are the next things I'd address before deploying:
+These are the next things I'd address:
 
 - **Token storage:** the JWT lives in `localStorage` and lasts 7 days, with no refresh or revocation. An httpOnly cookie with shorter-lived access tokens and a refresh token would be safer.
 - **No rate limiting** on login or signup, and signup reveals whether an email is already registered.
@@ -141,5 +182,5 @@ These are the next things I'd address before deploying:
 - **Canvas JSON isn't size-limited or schema-validated** beyond the media-field check, and journal fields such as `cover_image_url` accept any URL.
 - **Last write wins:** autosave replaces all pages, so editing the same journal in two tabs or on two devices can overwrite changes. A local draft that was never saved also takes priority over the server copy when that journal is next opened in the same browser, even if it was edited elsewhere in the meantime. A version number checked on save would detect both conflicts.
 - **Drafts aren't tied to a user:** if a session expires and someone else logs in on the same browser, the first user's leftover drafts are sent for the new user's account. The backend rejects them (404) because the journals belong to someone else, and the drafts are then discarded, so the first user loses those unsaved edits. Storing the user id with each draft would fix this.
-- **Dev-only setup:** CORS allows only localhost, and the frontend Docker image runs the Vite dev server rather than a production build.
+- **The frontend Docker image runs the Vite dev server** rather than a production build, so it's for local use only (see [Deploying](#deploying) for hosting the built frontend).
 - **CI covers the backend only;** frontend tests and lint run locally.

@@ -1,5 +1,5 @@
-import scrapbookCover from './assets/scrapbook_cover.jpg'
-import { DeleteIcon, EditIcon, PlusIcon, StarIcon, ViewJournalIcon } from './ui/icons'
+import CoverPlaceholder from './ui/CoverPlaceholder'
+import { DeleteIcon, DetailsIcon, EditIcon, PlusIcon, StarIcon, ViewJournalIcon } from './ui/icons'
 
 /**
  * One journal on the homepage grid. `index` alternates the tilt so the grid
@@ -10,14 +10,15 @@ export function JournalCard({
   index,
   onView,
   onEdit,
+  onEditDetails,
   onDelete,
   onPrefetchViewer,
   onPrefetchEditor,
   onPrefetchJournal,
 }) {
-  const coverImg = scrapbook.cover_image_url || scrapbookCover
   const pageCount = scrapbook.page_count || 1
   const year = scrapbook.created_at ? new Date(scrapbook.created_at).getFullYear() : null
+  const subtitle = [scrapbook.destination, year].filter(Boolean).join(' • ')
   const isOdd = index % 2 === 1
   const label = scrapbook.title || 'journal'
 
@@ -34,7 +35,7 @@ export function JournalCard({
         onPrefetchViewer?.()
         onPrefetchJournal?.(scrapbook)
       }}
-      className={`polaroid-card bg-parchment rounded-xl shadow-md hover:shadow-xl border border-beige-dark p-4 relative group cursor-pointer transform hover:-translate-y-1 transition-all duration-300 ${
+      className={`polaroid-card bg-parchment rounded-xl shadow-md hover:shadow-xl border border-beige-dark p-4 relative top-0 hover:-top-1 group cursor-pointer transition-[top,box-shadow] duration-300 flex flex-col ${
         isOdd ? 'rotate-[1deg]' : 'rotate-[-1deg]'
       }`}
     >
@@ -55,14 +56,18 @@ export function JournalCard({
       </button>
 
       <div className="relative aspect-4/3 rounded-lg overflow-hidden bg-stone-200 mb-3">
-        <img
-          src={coverImg}
-          alt={scrapbook.title}
-          loading="lazy"
-          decoding="async"
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          style={{ objectPosition: 'center 30%' }}
-        />
+        {scrapbook.cover_image_url ? (
+          <img
+            src={scrapbook.cover_image_url}
+            alt={scrapbook.title}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover"
+            style={{ objectPosition: 'center 30%' }}
+          />
+        ) : (
+          <CoverPlaceholder />
+        )}
         <span className="absolute top-2 left-2 bg-maroon/90 text-white font-mono text-[10px] px-2 py-0.5 rounded shadow-xs">
           {pageCount} {pageCount === 1 ? 'PAGE' : 'PAGES'}
         </span>
@@ -74,48 +79,61 @@ export function JournalCard({
       </div>
 
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-serif font-bold text-lg text-maroon-dark group-hover:text-terracotta transition-colors">
+        <div className="min-w-0">
+          <h3 className="font-serif font-bold text-lg text-maroon-dark group-hover:text-terracotta transition-colors truncate">
             {scrapbook.title}
           </h3>
-          <p className="text-xs text-stone-500 font-sans">
-            {scrapbook.destination || 'Travel Journal'}
-            {year && ` • ${year}`}
-          </p>
+          {subtitle && <p className="text-xs text-stone-500 font-sans truncate">{subtitle}</p>}
         </div>
         <div className="passport-stamp text-[8px] w-10 h-10 p-0 leading-none shrink-0 border-sage text-sage rotate-[-6deg]">
           <span>EXPLORA</span>
         </div>
       </div>
 
-      <p className="font-handwriting text-base text-stone-600 mt-2 line-clamp-2">
-        "{scrapbook.description || 'Memories, photos and adventures captured across the world.'}"
-      </p>
+      {scrapbook.description && (
+        <p className="font-sans text-sm text-stone-600 mt-2 leading-relaxed line-clamp-2 break-words">
+          "{scrapbook.description}"
+        </p>
+      )}
 
-      <div className="mt-3 pt-3 border-t border-dashed border-beige-dark flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onMouseEnter={onPrefetchViewer}
-          onFocus={onPrefetchViewer}
-          onClick={stop(() => onView(scrapbook))}
-          aria-label={`View ${label}`}
-          className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-maroon hover:text-terracotta cursor-pointer"
-        >
-          <ViewJournalIcon size={15} weight="duotone" />
-          <span>View Journal</span>
-        </button>
+      <div className="mt-auto pt-3">
+        <div className="pt-3 border-t border-dashed border-beige-dark flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onMouseEnter={onPrefetchViewer}
+            onFocus={onPrefetchViewer}
+            onClick={stop(() => onView(scrapbook))}
+            aria-label={`View ${label}`}
+            className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-maroon hover:text-terracotta cursor-pointer"
+          >
+            <ViewJournalIcon size={15} weight="duotone" />
+            <span>View Journal</span>
+          </button>
 
-        <button
-          type="button"
-          onMouseEnter={onPrefetchEditor}
-          onFocus={onPrefetchEditor}
-          onClick={stop(() => onEdit(scrapbook))}
-          aria-label={`Edit ${label}`}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-beige-medium hover:bg-maroon hover:text-white text-maroon-dark text-xs font-mono font-semibold transition-colors cursor-pointer"
-        >
-          <EditIcon size={13} weight="bold" />
-          <span>Edit</span>
-        </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={stop(() => onEditDetails(scrapbook))}
+              aria-label={`Edit details of ${label}`}
+              title="Edit name, destination, description & cover"
+              className="w-7 h-7 rounded-full bg-beige-medium hover:bg-maroon hover:text-white text-maroon-dark flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <DetailsIcon size={14} weight="bold" />
+            </button>
+            <button
+              type="button"
+              onMouseEnter={onPrefetchEditor}
+              onFocus={onPrefetchEditor}
+              onClick={stop(() => onEdit(scrapbook))}
+              aria-label={`Edit pages of ${label}`}
+              title="Edit pages"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-beige-medium hover:bg-maroon hover:text-white text-maroon-dark text-xs font-mono font-semibold transition-colors cursor-pointer"
+            >
+              <EditIcon size={13} weight="bold" />
+              <span>Edit</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )

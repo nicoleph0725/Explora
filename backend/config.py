@@ -42,4 +42,12 @@ MAX_VIDEO_BYTES = int(os.getenv("MAX_VIDEO_BYTES") or 50 * 1024 * 1024)
 # Enables /debug/* endpoints and request latency logging. Never set in production.
 DEBUG = _flag("DEBUG")
 
+# CORS: localhost (any port) is always allowed for local development.
+# In production, set CORS_ORIGINS to the deployed frontend's origin(s), comma-separated,
+# e.g. CORS_ORIGINS=https://explora.vercel.app (scheme + host, no trailing slash).
 CORS_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+CORS_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in (os.getenv("CORS_ORIGINS") or "").split(",")
+    if origin.strip()
+]

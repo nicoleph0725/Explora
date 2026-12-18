@@ -3,6 +3,7 @@ import ElementContent from '../scrapbook/elements/ElementContent'
 import { getElementBoxStyle, PAGE_HEIGHT, PAGE_WIDTH } from '../scrapbook/elements/elementBox'
 import { MEDIA_ELEMENT_TYPES } from '../scrapbook/elements/elementRegistry'
 import { getPatternBg } from '../scrapbook/utils/canvasPatterns'
+import JournalTitlePlate from './JournalTitlePlate'
 
 const JournalPageElement = memo(function JournalPageElement({ el, pageNum, interactive, onOpenMedia }) {
   const isMedia = MEDIA_ELEMENT_TYPES.has(el.type)
@@ -33,6 +34,7 @@ function JournalPage({
   side = 'right',
   journalTitle,
   journalDestination,
+  journalDescription,
   onOpenMedia,
   interactive = true,
 }) {
@@ -52,23 +54,8 @@ function JournalPage({
         className={`relative overflow-hidden select-none journal-endpaper ${creaseClass}`}
       >
         {isFrontEndpaper && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-12 text-center pointer-events-none">
-            <div className="border-2 border-double border-gold/60 bg-parchment/90 px-10 py-8 rounded-xs shadow-md max-w-sm">
-              <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-gold-dark mb-2">
-                Ex Libris • Explora Archives
-              </p>
-              <h2 className="font-serif text-2xl font-bold text-maroon-dark leading-snug">
-                {journalTitle || 'Travel Journal'}
-              </h2>
-              {journalDestination && (
-                <p className="font-handwriting text-xl text-terracotta mt-1">
-                  {journalDestination}
-                </p>
-              )}
-              <div className="mt-4 pt-3 border-t border-dashed border-beige-dark font-mono text-[10px] text-sage uppercase tracking-widest">
-                Field Notes &amp; Memories
-              </div>
-            </div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pointer-events-none">
+            <JournalTitlePlate title={journalTitle} destination={journalDestination} description={journalDescription} />
           </div>
         )}
       </div>

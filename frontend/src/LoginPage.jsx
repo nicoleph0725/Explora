@@ -1,20 +1,8 @@
 import { useState } from 'react'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
 import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY, USER_NAME_KEY } from './api'
+import FormField from './ui/FormField'
 import { WarningIcon } from './ui/icons'
-
-function FormField({ label, ...inputProps }) {
-  return (
-    <label className="block">
-      <span className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1 font-mono">{label}</span>
-      <input
-        required
-        {...inputProps}
-        className="w-full px-4 py-3 rounded-xl border border-beige-dark bg-white focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none transition-all duration-200 text-sm"
-      />
-    </label>
-  )
-}
 
 export default function LoginPage({ onLogin }) {
   const [isSignUp, setIsSignUp] = useState(true)
@@ -200,6 +188,7 @@ export default function LoginPage({ onLogin }) {
 
               {isSignUp && (
                 <FormField
+                  required
                   label="Full Name"
                   type="text"
                   value={name}
@@ -209,6 +198,7 @@ export default function LoginPage({ onLogin }) {
               )}
 
               <FormField
+                required
                 label="Email Address"
                 type="email"
                 value={email}
@@ -217,6 +207,7 @@ export default function LoginPage({ onLogin }) {
               />
 
               <FormField
+                required
                 label="Password"
                 type="password"
                 minLength={isSignUp ? 8 : undefined}
