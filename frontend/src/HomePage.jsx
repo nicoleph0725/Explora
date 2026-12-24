@@ -21,6 +21,9 @@ const SERVER_UNREACHABLE = 'Unable to connect to the server. Please check your c
 
 export default function HomePage({
   onLogout,
+  onNavigate,
+  userName,
+  onUserNameChange,
   onOpenScrapbook,
   onViewScrapbook,
   onPrefetchViewer,
@@ -63,6 +66,7 @@ export default function HomePage({
           setUser(userData)
           if (userData?.full_name) {
             localStorage.setItem(USER_NAME_KEY, userData.full_name)
+            onUserNameChange?.(userData.full_name)
           }
         })
         .catch((err) => console.error('Failed to fetch user profile:', err))
@@ -71,9 +75,9 @@ export default function HomePage({
     return () => {
       isMounted = false
     }
-  }, [fetchJournals])
+  }, [fetchJournals, onUserNameChange])
 
-  const fullName = user?.full_name || localStorage.getItem(USER_NAME_KEY) || user?.email || null
+  const fullName = user?.full_name || userName || localStorage.getItem(USER_NAME_KEY) || user?.email || null
 
   const handlePrefetchJournal = useCallback((scrapbook) => {
     const id = scrapbook?.id
@@ -118,14 +122,20 @@ export default function HomePage({
   }
 
   return (
-    <div className="min-h-screen bg-beige-light pb-20 font-sans relative overflow-hidden">
+    <div className="min-h-screen bg-beige-light font-sans relative overflow-hidden flex flex-col">
       {/* Background Decorative Accents */}
       <div className="absolute top-20 right-10 w-72 h-72 rounded-full bg-terracotta/5 blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-20 left-10 w-80 h-80 rounded-full bg-sage/10 blur-3xl pointer-events-none"></div>
 
-      <Navbar onLogout={onLogout} user={user} />
+      <Navbar
+        onLogout={onLogout}
+        user={user}
+        userName={userName}
+        currentView="home"
+        onNavigate={onNavigate}
+      />
 
-      <main className="max-w-5xl mx-auto px-6 pt-10">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-6 pt-10 pb-16">
         {/* Header Banner */}
         <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-dashed border-beige-dark">
           <div>
@@ -188,6 +198,19 @@ export default function HomePage({
           </div>
         )}
       </main>
+
+      <footer className="w-full max-w-5xl mx-auto px-6 py-5 border-t border-beige-dark/50 text-xs text-stone-500 flex items-center justify-between gap-4">
+        <span>© {new Date().getFullYear()} Explora</span>
+        <div className="flex items-center gap-3">
+          <a href="#privacy" className="hover:text-maroon underline-offset-2 hover:underline transition-colors">
+            Privacy
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="#terms" className="hover:text-maroon underline-offset-2 hover:underline transition-colors">
+            Terms
+          </a>
+        </div>
+      </footer>
 
       {detailsDialog && (
         <JournalDetailsModal

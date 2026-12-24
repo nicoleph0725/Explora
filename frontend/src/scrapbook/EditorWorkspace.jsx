@@ -36,6 +36,7 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
   const [scrapbookTitle, setScrapbookTitle] = useState(restoredDraft?.title || journal?.title || 'My Scrapbook')
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(100)
+  const [dismissedSmallScreenNotice, setDismissedSmallScreenNotice] = useState(false)
 
   const canvasRef = useRef(null)
   const bottomScrollRef = useRef(null)
@@ -274,6 +275,29 @@ export default function EditorWorkspace({ journal, onBack, onView }) {
           onSaved={(posterUrl) => handleThumbnailSaved(thumbnailTarget.mediaId, posterUrl)}
           onClose={() => setThumbnailTarget(null)}
         />
+      )}
+
+      {!dismissedSmallScreenNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Small screen notice"
+          className="fixed inset-0 z-[60] md:hidden flex items-center justify-center bg-stone-950/75 backdrop-blur-xs p-6"
+        >
+          <div className="bg-parchment border border-beige-dark rounded-2xl shadow-2xl p-6 max-w-sm w-full text-center space-y-4">
+            <h2 className="font-serif text-xl font-bold text-maroon-dark">Best on a larger screen</h2>
+            <p className="text-sm text-stone-700 leading-relaxed">
+              Explora&apos;s editor works best on a larger screen. You can still view your journals on your phone.
+            </p>
+            <button
+              type="button"
+              onClick={() => setDismissedSmallScreenNotice(true)}
+              className="w-full py-2.5 px-4 rounded-xl bg-maroon hover:bg-maroon-dark text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              Continue anyway
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )

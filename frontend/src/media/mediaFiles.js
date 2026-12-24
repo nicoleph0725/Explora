@@ -7,6 +7,14 @@ export const ACCEPTED_MEDIA = [...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_VIDEO_TYPES]
 export const MAX_IMAGE_MB = 15
 export const MAX_VIDEO_MB = 50
 
+const MAX_IMAGE_DIMENSION = 2000
+const IMAGE_QUALITY = 0.85
+const COMPRESS_OUTPUT = {
+  'image/jpeg': { type: 'image/jpeg', ext: '.jpg' },
+  'image/webp': { type: 'image/webp', ext: '.webp' },
+  'image/png': { type: 'image/webp', ext: '.webp' },
+}
+
 /** 'image' | 'video' | null (unsupported) */
 export function getMediaKind(file) {
   if (ACCEPTED_IMAGE_TYPES.includes(file.type)) return 'image'
@@ -25,6 +33,50 @@ export function validateMediaFile(file) {
 
 export function fileNameWithoutExtension(file) {
   return file.name.replace(/\.[^/.]+$/, '')
+}
+
+/**
+ * Scales down (max 2000px on the longest side) and re-encodes JPEG, WebP, and PNG
+ * images (PNG -> WebP to keep transparency) before upload. Skips GIFs and unsupported
+ * types, and falls back to the original file on any failure or if compression does not
+ * shrink an already-small image.
+ */
+export async function compressImage(file) {
+  const output = file && COMPRESS_OUTPUT[file.type]
+  if (!output || typeof createImageBitmap !== 'function') return file
+
+  let bitmap
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const longest = Math.max(bitmap.width, bitmap.height)
+    if (!longest || !bitmap.width || !bitmap.height) return file
+
+    const needsResize = longest > MAX_IMAGE_DIMENSION
+    const scale = needsResize ? MAX_IMAGE_DIMENSION / longest : 1
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, output.type, IMAGE_QUALITY))
+    if (!blob || (blob.type && blob.type !== output.type)) return file
+    if (!needsResize && blob.size >= file.size) return file
+
+    const baseName = fileNameWithoutExtension(file) || 'image'
+    return new File([blob], `${baseName}${output.ext}`, {
+      type: output.type,
+      lastModified: file.lastModified,
+    })
+  } catch {
+    return file
+  } finally {
+    bitmap?.close?.()
+  }
 }
 
 export function readImageSize(file) {

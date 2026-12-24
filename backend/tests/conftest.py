@@ -12,6 +12,7 @@ from main import app
 from database import get_session
 from auth.accounts import get_password_hash, create_access_token
 from models import User
+from auth import rate_limit
 
 # In-memory SQLite database for isolated, fast test execution
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -21,6 +22,14 @@ test_engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    """Rate-limit counters live in memory; start each test with none."""
+    rate_limit.reset()
+    yield
+    rate_limit.reset()
 
 
 @pytest.fixture(name="session")

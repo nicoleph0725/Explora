@@ -20,3 +20,15 @@ export async function getCurrentUser() {
   const { data } = await client.get('/auth/users/me/')
   return data
 }
+
+/** PATCH /auth/users/me */
+export async function updateProfile(fullName) {
+  const { data } = await client.patch('/auth/users/me', { full_name: fullName })
+  return data
+}
+
+/** DELETE /auth/users/me */
+export async function deleteAccount() {
+  await client.delete('/auth/users/me')
+}
+

@@ -227,6 +227,20 @@ export default function LoginPage({ onLogin }) {
                 </span>
                 <span className="font-mono text-gold font-bold">→</span>
               </button>
+
+              {isSignUp && (
+                <p className="text-[11px] text-stone-500 text-center leading-relaxed pt-1">
+                  By creating an account you agree to our{' '}
+                  <a href="#terms" className="underline hover:text-maroon transition-colors">
+                    Terms
+                  </a>{' '}
+                  and{' '}
+                  <a href="#privacy" className="underline hover:text-maroon transition-colors">
+                    Privacy Policy
+                  </a>
+                  .
+                </p>
+              )}
             </form>
 
             {/* Toggle Sign Up / Sign In */}
@@ -249,7 +263,18 @@ export default function LoginPage({ onLogin }) {
 
       {/* Footer */}
       <footer className="w-full max-w-6xl mx-auto px-6 py-6 border-t border-beige-dark/50 text-center text-xs text-stone-500 z-10 flex flex-col sm:flex-row justify-between items-center gap-2">
-        <p>© {new Date().getFullYear()} Explora • Digital Travel Scrapbooks</p>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <p>© {new Date().getFullYear()} Explora • Digital Travel Scrapbooks</p>
+          <div className="flex items-center gap-3">
+            <a href="#privacy" className="hover:text-maroon underline-offset-2 hover:underline transition-colors">
+              Privacy Policy
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="#terms" className="hover:text-maroon underline-offset-2 hover:underline transition-colors">
+              Terms
+            </a>
+          </div>
+        </div>
         <p className="font-handwriting text-lg text-maroon">Made with ♡ for curious wanderers</p>
       </footer>
 

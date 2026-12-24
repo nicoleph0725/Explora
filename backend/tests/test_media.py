@@ -129,3 +129,21 @@ def test_delete_journal_removes_its_media(auth_client, fake_storage):
 def test_media_endpoints_require_storage_config(auth_client, monkeypatch):
     monkeypatch.setattr(storage, "is_configured", lambda: False)
     assert request_upload(auth_client).status_code == 503
+
+
+def test_delete_account_removes_everything(auth_client, fake_storage, test_user):
+    journal_id = auth_client.post("/journals/", json={"title": "Lisbon"}).json()["id"]
+    assert auth_client.put(f"/journals/{journal_id}/pages", json={"pages": [{"page_number": 1, "elements": []}]}).status_code == 200
+    journal_path = request_upload(auth_client).json()["storage_path"]
+    loose_path = request_upload(auth_client).json()["storage_path"]
+    fake_storage.put(journal_path)
+    fake_storage.put(loose_path)
+    auth_client.post("/media", json={"kind": "image", "storage_path": journal_path, "journal_id": journal_id})
+    auth_client.post("/media", json={"kind": "image", "storage_path": loose_path})
+
+    assert auth_client.delete("/auth/users/me").status_code == 204
+    assert {journal_path, loose_path} <= set(fake_storage.deleted)
+    # The token no longer maps to a user
+    assert auth_client.get("/auth/users/me/").status_code == 401
+    login = auth_client.post("/auth/token", data={"username": test_user.email, "password": "testpassword123"})
+    assert login.status_code == 401

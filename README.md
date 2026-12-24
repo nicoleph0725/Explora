@@ -177,7 +177,7 @@ Backend tests run against in-memory SQLite, and Supabase is replaced with an in-
 These are the next things I'd address:
 
 - **Token storage:** the JWT lives in `localStorage` and lasts 7 days, with no refresh or revocation. An httpOnly cookie with shorter-lived access tokens and a refresh token would be safer.
-- **No rate limiting** on login or signup, and signup reveals whether an email is already registered.
+- **Rate limiting is in-memory** (`backend/auth/rate_limit.py`): login is limited per IP and per email, signup per IP. Counts reset on restart and are per instance, and the per-IP limit trusts `X-Forwarded-For`, so it can be bypassed; the per-email login limit cannot. Signup also reveals whether an email is already registered.
 - **Media is publicly readable** by URL. Paths contain random UUIDs, so they're hard to guess, but private journals would need signed download URLs.
 - **Canvas JSON isn't size-limited or schema-validated** beyond the media-field check, and journal fields such as `cover_image_url` accept any URL.
 - **Last write wins:** autosave replaces all pages, so editing the same journal in two tabs or on two devices can overwrite changes. A local draft that was never saved also takes priority over the server copy when that journal is next opened in the same browser, even if it was edited elsewhere in the meantime. A version number checked on save would detect both conflicts.

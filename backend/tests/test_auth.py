@@ -84,3 +84,37 @@ def test_get_current_user_unauthorized(client):
     Test that accessing /auth/users/me/ without an Authorization header returns 401.
     """
     pass
+
+
+def test_login_is_rate_limited(client, test_user):
+    """Repeated wrong passwords for one account get 429 after 10 tries."""
+    for _ in range(10):
+        r = client.post("/auth/token", data={"username": test_user.email, "password": "wrong-password"})
+        assert r.status_code == 401
+    r = client.post("/auth/token", data={"username": test_user.email, "password": "testpassword123"})
+    assert r.status_code == 429
+
+
+def test_signup_is_rate_limited(client):
+    """More than 5 signups a minute from one IP get 429."""
+    for i in range(5):
+        r = client.post("/auth/signup", json={"email": f"u{i}@example.com", "full_name": "U", "password": "password123"})
+        assert r.status_code == 200
+    r = client.post("/auth/signup", json={"email": "u6@example.com", "full_name": "U", "password": "password123"})
+    assert r.status_code == 429
+
+
+def test_update_name(auth_client):
+    r = auth_client.patch("/auth/users/me", json={"full_name": "  New Name  "})
+    assert r.status_code == 200
+    assert r.json()["full_name"] == "New Name"
+    assert auth_client.get("/auth/users/me/").json()["full_name"] == "New Name"
+
+
+def test_update_name_rejects_blank(auth_client):
+    assert auth_client.patch("/auth/users/me", json={"full_name": "   "}).status_code == 422
+    assert auth_client.patch("/auth/users/me", json={"full_name": ""}).status_code == 422
+
+
+def test_update_name_requires_auth(client):
+    assert client.patch("/auth/users/me", json={"full_name": "X"}).status_code == 401

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { getErrorMessage, isUUID, registerMedia, uploadFile } from '../api'
-import { getMediaKind, readImageSize, readVideoDetails, validateMediaFile } from './mediaFiles'
+import { compressImage, getMediaKind, readImageSize, readVideoDetails, validateMediaFile } from './mediaFiles'
 
 /**
  * Uploads photos/videos straight to storage and registers them as MediaAssets.
@@ -22,15 +22,16 @@ export function useMediaUpload({ journalId, onUploaded }) {
       const kind = getMediaKind(file)
       setUploads((list) => [...list, { id, name: file.name, kind, progress: 0, error: null }])
 
-      const invalid = validateMediaFile(file)
+      const fileToUpload = kind === 'image' ? await compressImage(file) : file
+      const invalid = validateMediaFile(fileToUpload)
       if (invalid) {
         patch(id, { error: invalid })
         return
       }
 
       try {
-        const details = kind === 'video' ? await readVideoDetails(file) : await readImageSize(file)
-        const media = await uploadFile({ kind, file, onProgress: (progress) => patch(id, { progress }) })
+        const details = kind === 'video' ? await readVideoDetails(fileToUpload) : await readImageSize(fileToUpload)
+        const media = await uploadFile({ kind, file: fileToUpload, onProgress: (progress) => patch(id, { progress }) })
         const poster = details.poster ? await uploadFile({ kind: 'thumbnail', file: details.poster }) : null
 
         const asset = await registerMedia({
@@ -43,7 +44,7 @@ export function useMediaUpload({ journalId, onUploaded }) {
           thumbnail_path: poster?.storagePath ?? null,
         })
         dismiss(id)
-        onUploaded?.(asset, file)
+        onUploaded?.(asset, fileToUpload)
       } catch (err) {
         patch(id, { error: `${file.name}: ${getErrorMessage(err, err.message || 'Upload failed.')}` })
       }

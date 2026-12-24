@@ -40,3 +40,6 @@ Thumbs.db
 !.vscode/settings.json
 .idea/
 
+
+# Claude Code personal settings
+.claude/settings.local.json

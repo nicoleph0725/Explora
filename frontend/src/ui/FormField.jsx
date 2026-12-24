@@ -9,7 +9,7 @@ export default function FormField({ label, hint, multiline = false, ...controlPr
     <label className="block">
       <span className={LABEL}>{label}</span>
       <Control {...controlProps} className={`${CONTROL} ${multiline ? 'resize-none' : ''}`} />
-      {hint && <span className="block text-[10px] font-mono text-stone-400 text-right mt-1">{hint}</span>}
+      {hint && <span className="block text-[10px] font-mono text-stone-500 text-right mt-1">{hint}</span>}
     </label>
   )
 }
