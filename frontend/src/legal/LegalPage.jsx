@@ -40,7 +40,7 @@ const CONTENT = {
       },
       {
         heading: 'Contact',
-        body: 'If you have questions about this Privacy Policy or your data, contact us at [CONTACT EMAIL].',
+        body: 'If you have questions about this Privacy Policy or your data, contact us at nicolepham50@gmail.com.',
       },
     ],
   },
@@ -72,7 +72,7 @@ const CONTENT = {
       },
       {
         heading: 'Contact',
-        body: 'If you have questions about these Terms of Service, contact us at [CONTACT EMAIL].',
+        body: 'If you have questions about these Terms of Service, contact us at nicolepham50@gmail.com.',
       },
     ],
   },

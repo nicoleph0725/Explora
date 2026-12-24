@@ -30,6 +30,8 @@ export {
   Copy as DuplicateIcon,
   DownloadSimple as ExportIcon,
   EnvelopeOpen as EnvelopeIcon,
+  Eye as EyeIcon,
+  EyeSlash as EyeSlashIcon,
   FilmSlate as ThumbnailIcon,
   FilmStrip as VideoIcon,
   FrameCorners as CoverIcon,

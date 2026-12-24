@@ -32,3 +32,19 @@ export async function deleteAccount() {
   await client.delete('/auth/users/me')
 }
 
+/** POST /auth/forgot-password */
+export async function requestPasswordReset(email) {
+  const { data } = await client.post('/auth/forgot-password', { email })
+  return data
+}
+
+/** POST /auth/reset-password */
+export async function resetPassword(token, password) {
+  const { data } = await client.post('/auth/reset-password', { token, password })
+  return data
+}
+
+/** POST /auth/reset-password/check: resolves if the reset link is still valid, throws (400) if not. */
+export async function checkResetToken(token) {
+  await client.post('/auth/reset-password/check', { token })
+}

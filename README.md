@@ -138,6 +138,8 @@ The database and file storage already live on Supabase, so deploying means hosti
 | `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_BUCKET` | Storage settings. `SUPABASE_KEY` is the **secret** key and must only ever be set on the backend. |
 | `CORS_ORIGINS` | The frontend's origin, e.g. `https://explora.vercel.app` (comma-separate several; no trailing slash). Localhost is always allowed. |
 | `DEBUG` | `false` (or unset). It enables `/debug/latency` and latency logging. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Gmail address and its **app password** (Google Account → Security → App passwords, needs 2-step verification), used to send password reset emails. Without them, reset emails are skipped with a warning in the logs. |
+| `FRONTEND_URL` | The frontend's URL, e.g. `https://explora.vercel.app`, used for the link in reset emails. |
 
 **Frontend** (set on the static host as a **build-time** variable; Vite bakes it into the bundle, so changing it needs a rebuild):
 
@@ -161,6 +163,10 @@ Supabase exposes every table through its auto-generated REST API, which anyone w
 - Local development and production share one database unless you create a second Supabase project for production. If they share one, test data appears in the live app and migrations run against live data as soon as you start the backend locally.
 - Render's free tier sleeps when idle, so the first request after a break can take 30–50 seconds.
 - `docker compose` is for local development only: its frontend container runs the Vite dev server.
+
+### Demo journal
+
+The login page's "Peek inside a demo journal" button opens a read-only snapshot of one journal, stored in `frontend/src/demo/demoJournal.json` (no backend call, no login). To refresh it after editing that journal, run `python export_demo.py <journal_id>` from `backend/` and rebuild the frontend. Its photos and videos are loaded from Supabase Storage, so they must stay in the bucket.
 
 ## Testing
 

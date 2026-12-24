@@ -51,3 +51,14 @@ CORS_ORIGINS = [
     for origin in (os.getenv("CORS_ORIGINS") or "").split(",")
     if origin.strip()
 ]
+
+# Email (password reset). Gmail: SMTP_USER is the address, SMTP_PASSWORD an app password.
+# Without SMTP_USER / SMTP_PASSWORD, emails are skipped with a warning.
+SMTP_HOST = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT") or 587)
+SMTP_USER = (os.getenv("SMTP_USER") or "").strip()
+SMTP_PASSWORD = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
+SMTP_FROM = (os.getenv("SMTP_FROM") or SMTP_USER).strip()
+
+# Public URL of the frontend, used to build links in emails (no trailing slash).
+FRONTEND_URL = (os.getenv("FRONTEND_URL") or "http://localhost:5173").strip().rstrip("/")

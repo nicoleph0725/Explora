@@ -1,20 +1,29 @@
 import { useState } from 'react'
 import scrapbookCover from './assets/scrapbook_cover.jpg'
-import { getErrorMessage, loginUser, signUpUser, TOKEN_KEY, USER_NAME_KEY } from './api'
+import { getErrorMessage, loginUser, requestPasswordReset, signUpUser, TOKEN_KEY, USER_NAME_KEY } from './api'
 import FormField from './ui/FormField'
-import { WarningIcon } from './ui/icons'
+import { CheckIcon, WarningIcon } from './ui/icons'
 
-export default function LoginPage({ onLogin }) {
-  const [isSignUp, setIsSignUp] = useState(true)
+export default function LoginPage({ onLogin, onViewDemo, initialMode = 'signup' }) {
+  const [mode, setMode] = useState(initialMode) // 'signup' | 'signin' | 'forgot'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [resetSent, setResetSent] = useState(false)
+
+  const isSignUp = mode === 'signup'
+  const isForgot = mode === 'forgot'
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode)
+    setError('')
+    setResetSent(false)
+  }
 
   const toggleMode = () => {
-    setIsSignUp((prev) => !prev)
-    setError('')
+    switchMode(isSignUp ? 'signin' : 'signup')
   }
 
   const handleSubmit = async (e) => {
@@ -23,6 +32,12 @@ export default function LoginPage({ onLogin }) {
     setLoading(true)
 
     try {
+      if (isForgot) {
+        await requestPasswordReset(email)
+        setResetSent(true)
+        return
+      }
+
       let data
       if (isSignUp) {
         data = await signUpUser(name, email, password)
@@ -40,14 +55,21 @@ export default function LoginPage({ onLogin }) {
         }
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Authentication failed. Make sure your backend server is running.'))
+      setError(
+        getErrorMessage(
+          err,
+          isForgot
+            ? 'Could not send reset link. Please try again.'
+            : 'Authentication failed. Make sure your backend server is running.'
+        )
+      )
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-beige-light flex flex-col justify-between relative overflow-hidden font-sans select-none">
+    <div className="min-h-dvh bg-beige-light flex flex-col justify-between relative overflow-hidden font-sans select-none">
       
       {/* Scrapbook Background Elements (Tape, Stamps, Paper Textures) */}
       <div className="absolute top-10 -left-20 w-80 h-80 rounded-full bg-terracotta/10 blur-3xl pointer-events-none"></div>
@@ -55,7 +77,7 @@ export default function LoginPage({ onLogin }) {
       
       {/* Top Header / Brand Bar */}
       <header className="sticky top-0 z-50 w-full bg-beige-light/80 backdrop-blur-md border-b border-beige-dark/50 shadow-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between relative">
+        <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between relative">
           <div className="flex items-center gap-3">
             <div className="relative">
               <span className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-maroon">Explora</span>
@@ -85,24 +107,35 @@ export default function LoginPage({ onLogin }) {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl mx-auto px-6 py-4 flex flex-col lg:flex-row items-center justify-between gap-12 z-10 w-full">
+      <main className="flex-1 max-w-6xl mx-auto px-6 py-4 lg:py-2 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12 z-10 w-full">
         
         {/* Left Side: Scrapbook Collage & Brand Story */}
         <div className="lg:w-1/2 text-center lg:text-left relative">
 
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-maroon-dark tracking-tight leading-tight mb-4">
+          <h1 className="font-serif text-2xl sm:text-3xl xl:text-4xl font-bold text-maroon-dark tracking-tight leading-tight mb-3">
             Document your travels in your own <br className="hidden sm:inline" />
-            <span className="font-handwriting text-5xl sm:text-6xl lg:text-7xl text-terracotta font-normal tracking-wide block sm:inline mt-1">
+            <span className="font-handwriting text-3xl sm:text-4xl text-terracotta font-normal tracking-wide block sm:inline mt-1">
               digital diary.
             </span>
           </h1>
 
-          <p className="text-stone-600 text-base sm:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed mb-8 font-sans">
+          <p className="text-stone-600 text-sm max-w-xl mx-auto lg:mx-0 leading-relaxed mb-4 font-sans">
             Pin polaroids, embed video memories, and write notes to make your journeys truly unforgettable
           </p>
 
+          {onViewDemo && (
+            <button
+              type="button"
+              onClick={onViewDemo}
+              className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-maroon hover:text-maroon-dark bg-parchment hover:bg-beige-medium px-4 py-2 rounded-full border border-beige-dark/80 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+            >
+              <span>Peek inside a demo journal</span>
+              <span className="font-mono text-terracotta">→</span>
+            </button>
+          )}
+
           {/* Scrapbook Visual Feature Card (Hero Collage Preview) */}
-          <div className="relative max-w-md mx-auto lg:mx-0 mt-4">
+          <div className="relative max-w-sm mx-auto lg:mx-0 mt-2">
             
             {/* Washi Tape Top Left */}
             <div className="absolute -top-3 left-6 w-24 h-6 washi-tape z-20 rotate-[-5deg]"></div>
@@ -152,108 +185,164 @@ export default function LoginPage({ onLogin }) {
         <div className="w-full lg:w-[420px] relative">
           
           {/* Top Stamp Decorative Stamp */}
-          <div className="absolute -top-6 -right-3 z-30 passport-stamp w-16 h-16 bg-parchment border-terracotta text-terracotta rotate-[12deg] shadow-xs">
-            <span className="text-[9px] font-bold">ENTRY</span>
-            <span className="text-[7px]">PERMIT</span>
+          <div className="absolute -top-6 -right-3 z-30 passport-stamp w-16 h-16 p-0 leading-tight bg-parchment border-terracotta text-terracotta rotate-[12deg] shadow-xs">
+            <span className="text-[9px] font-bold">{isForgot ? 'RESET' : 'ENTRY'}</span>
+            <span className="text-[7px] font-sans mt-0.5">{isForgot ? 'LINK' : 'PERMIT'}</span>
           </div>
 
           {/* Washi Tape holding the login card */}
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-32 h-6 washi-tape z-30 rotate-[-1deg]"></div>
 
-          <div className="bg-parchment rounded-2xl shadow-2xl shadow-maroon/10 border-2 border-beige-dark/90 p-8 relative">
+          <div className="bg-parchment rounded-2xl shadow-2xl shadow-maroon/10 border-2 border-beige-dark/90 p-6 sm:p-7 relative">
             
             {/* Header */}
-            <div className="text-center mb-6">
+            <div className="text-center mb-5">
               <span className="font-mono text-[10px] tracking-widest uppercase text-terracotta font-bold">
-                {isSignUp ? 'New Explorer Registration' : 'Explorer Sign In'}
+                {isSignUp ? 'New Explorer Registration' : isForgot ? 'Password Recovery' : 'Explorer Sign In'}
               </span>
               <h2 className="font-serif text-3xl font-bold text-maroon-dark mt-1">
-                {isSignUp ? 'Create Your Account' : 'Welcome Back'}
+                {isSignUp ? 'Create Your Account' : isForgot ? 'Reset your password' : 'Welcome Back'}
               </h2>
-              <p className="text-xs text-stone-500 font-sans mt-1">
-                {isSignUp 
-                  ? 'Sign up to create and save your private travel scrapbooks' 
-                  : 'Enter your credentials to access your private scrapbooks'}
+              <p className="text-xs text-stone-500 font-sans mt-1.5 leading-relaxed">
+                {isSignUp
+                  ? 'Sign up to create and save your private travel scrapbooks'
+                  : isForgot
+                    ? "Enter your account email and we'll send you a link to set a new password."
+                    : 'Enter your credentials to access your private scrapbooks'}
               </p>
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4 font-sans">
-              {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2 shadow-xs">
-                  <WarningIcon size={16} weight="bold" className="shrink-0" />
-                  <span>{error}</span>
+            {/* Form or Reset Confirmation */}
+            {isForgot && resetSent ? (
+              <div
+                role="status"
+                className="p-5 rounded-xl bg-sage-light/85 border border-sage/30 text-center space-y-2.5 shadow-xs font-sans"
+              >
+                <div className="w-10 h-10 rounded-full bg-parchment border border-sage/30 text-sage flex items-center justify-center mx-auto shadow-2xs">
+                  <CheckIcon size={18} weight="bold" />
                 </div>
-              )}
+                <p className="font-mono text-[10px] tracking-widest uppercase text-sage font-bold">
+                  Reset link sent
+                </p>
+                <p className="text-xs text-stone-700 leading-relaxed">
+                  We&apos;ve sent a reset link to your email. It expires in 30 minutes. Check your spam folder too.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4 font-sans">
+                {error && (
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2 shadow-xs">
+                    <WarningIcon size={16} weight="bold" className="shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
-              {isSignUp && (
+                {isSignUp && (
+                  <FormField
+                    required
+                    label="Full Name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Nicole Pham"
+                  />
+                )}
+
                 <FormField
                   required
-                  label="Full Name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Nicole Pham"
+                  label="Email Address"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="explorer@explora.com"
                 />
-              )}
 
-              <FormField
-                required
-                label="Email Address"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="explorer@explora.com"
-              />
+                {!isForgot && (
+                  <div>
+                    <FormField
+                      required
+                      label="Password"
+                      type="password"
+                      minLength={isSignUp ? 8 : undefined}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                    {mode === 'signin' && (
+                      <div className="mt-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => switchMode('forgot')}
+                          className="text-xs font-bold text-terracotta hover:text-terracotta-dark underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-              <FormField
-                required
-                label="Password"
-                type="password"
-                minLength={isSignUp ? 8 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 py-3.5 px-6 rounded-xl bg-maroon hover:bg-maroon-dark text-white font-bold text-sm shadow-md hover:shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-maroon-dark disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <span className="font-serif tracking-wide">
+                    {loading
+                      ? isForgot
+                        ? 'Sending...'
+                        : 'Processing...'
+                      : isSignUp
+                        ? 'Create Account & Open Dashboard'
+                        : isForgot
+                          ? 'Send reset link'
+                          : 'Open My Scrapbooks'}
+                  </span>
+                  <span className="font-mono text-gold font-bold">→</span>
+                </button>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 py-3.5 px-6 rounded-xl bg-maroon hover:bg-maroon-dark text-white font-bold text-sm shadow-md hover:shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-maroon-dark disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <span className="font-serif tracking-wide">
-                  {loading ? 'Processing...' : isSignUp ? 'Create Account & Open Dashboard' : 'Open My Scrapbooks'}
-                </span>
-                <span className="font-mono text-gold font-bold">→</span>
-              </button>
+                {isSignUp && (
+                  <p className="text-[11px] text-stone-500 text-center leading-relaxed pt-1">
+                    By creating an account you agree to our{' '}
+                    <a href="#terms" className="underline hover:text-maroon transition-colors">
+                      Terms
+                    </a>{' '}
+                    and{' '}
+                    <a href="#privacy" className="underline hover:text-maroon transition-colors">
+                      Privacy Policy
+                    </a>
+                    .
+                  </p>
+                )}
+              </form>
+            )}
 
-              {isSignUp && (
-                <p className="text-[11px] text-stone-500 text-center leading-relaxed pt-1">
-                  By creating an account you agree to our{' '}
-                  <a href="#terms" className="underline hover:text-maroon transition-colors">
-                    Terms
-                  </a>{' '}
-                  and{' '}
-                  <a href="#privacy" className="underline hover:text-maroon transition-colors">
-                    Privacy Policy
-                  </a>
-                  .
+            {/* Toggle Sign Up / Sign In / Back to Sign In */}
+            <div className="mt-5 pt-4 border-t border-dashed border-beige-dark text-center">
+              {isForgot ? (
+                <p className="text-xs text-stone-500">
+                  {resetSent ? 'Ready to continue?' : 'Remembered your password?'}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className="font-bold text-terracotta hover:text-terracotta-dark underline cursor-pointer ml-1"
+                  >
+                    Back to sign in
+                  </button>
+                </p>
+              ) : (
+                <p className="text-xs text-stone-500">
+                  {isSignUp ? 'Already registered?' : 'First time journaling?'}{' '}
+                  <button
+                    type="button"
+                    onClick={toggleMode}
+                    className="font-bold text-terracotta hover:text-terracotta-dark underline cursor-pointer ml-1"
+                  >
+                    {isSignUp ? 'Sign In to Existing Account' : 'Create a Free Account'}
+                  </button>
                 </p>
               )}
-            </form>
-
-            {/* Toggle Sign Up / Sign In */}
-            <div className="mt-6 pt-5 border-t border-dashed border-beige-dark text-center">
-              <p className="text-xs text-stone-500">
-                {isSignUp ? 'Already registered?' : 'First time journaling?'}{' '}
-                <button
-                  onClick={toggleMode}
-                  className="font-bold text-terracotta hover:text-terracotta-dark underline cursor-pointer ml-1"
-                >
-                  {isSignUp ? 'Sign In to Existing Account' : 'Create a Free Account'}
-                </button>
-              </p>
             </div>
 
           </div>
@@ -262,7 +351,7 @@ export default function LoginPage({ onLogin }) {
       </main>
 
       {/* Footer */}
-      <footer className="w-full max-w-6xl mx-auto px-6 py-6 border-t border-beige-dark/50 text-center text-xs text-stone-500 z-10 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <footer className="w-full max-w-6xl mx-auto px-6 py-3 border-t border-beige-dark/50 text-center text-xs text-stone-500 z-10 flex flex-col sm:flex-row justify-between items-center gap-2">
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <p>© {new Date().getFullYear()} Explora • Digital Travel Scrapbooks</p>
           <div className="flex items-center gap-3">

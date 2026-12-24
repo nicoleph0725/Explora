@@ -26,7 +26,7 @@ function collectJournalMedia(pages) {
   return items
 }
 
-function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
+function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLabel = 'Back to Journals' }) {
   const pages = useMemo(
     () => (journal?.pages?.length ? journal.pages : [createPage(1)]),
     [journal]
@@ -74,11 +74,11 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back to journals"
+            aria-label={backLabel}
             className="px-3.5 py-1.5 rounded-full bg-parchment/10 hover:bg-parchment/20 border border-gold/30 text-beige-light font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <ChevronLeftIcon size={14} weight="bold" />
-            <span>Back to Journals</span>
+            <span>{backLabel}</span>
           </button>
 
           <div className="h-4 w-px bg-gold/25 hidden sm:block" />
@@ -174,7 +174,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit }) {
 /**
  * Loads the full journal by ID via `useJournal` and renders the read-only book viewer.
  */
-export default function JournalViewer({ scrapbook, onBack, onEdit, onPrefetchEdit }) {
+export default function JournalViewer({ scrapbook, onBack, onEdit, onPrefetchEdit, backLabel }) {
   const { journal, error } = useJournal(scrapbook)
   if (!journal) return <LoadingScreen error={error} onBack={onBack} />
   return (
@@ -183,6 +183,7 @@ export default function JournalViewer({ scrapbook, onBack, onEdit, onPrefetchEdi
       journal={journal}
       onBack={onBack}
       onEdit={onEdit}
+      backLabel={backLabel}
       onPrefetchEdit={onPrefetchEdit}
     />
   )

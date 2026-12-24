@@ -3,8 +3,10 @@ import { clearAllDrafts, clearJournalCache, TOKEN_KEY, UNAUTHORIZED_EVENT, USER_
 import HomePage from './HomePage'
 import LoginPage from './LoginPage'
 import LegalPage from './legal/LegalPage'
+import ResetPasswordPage from './auth/ResetPasswordPage'
 import AboutPage from './about/AboutPage'
 import ProfilePage from './profile/ProfilePage'
+import demoJournal from './demo/demoJournal.json'
 import LoadingScreen from './ui/LoadingScreen'
 
 const loadJournalViewer = () => import('./journal/JournalViewer')
@@ -13,10 +15,15 @@ const loadScrapbookEditor = () => import('./scrapbook')
 const JournalViewer = lazy(loadJournalViewer)
 const ScrapbookEditor = lazy(loadScrapbookEditor)
 
-function getLegalPageFromHash() {
-  const hash = window.location.hash.toLowerCase()
-  if (hash === '#privacy') return 'privacy'
-  if (hash === '#terms') return 'terms'
+function getRouteFromHash() {
+  const hash = window.location.hash
+  const lower = hash.toLowerCase()
+  if (lower === '#privacy') return { type: 'legal', page: 'privacy' }
+  if (lower === '#terms') return { type: 'legal', page: 'terms' }
+  if (lower.startsWith('#reset-password')) {
+    const token = new URLSearchParams(hash.split('?')[1] || '').get('token')?.trim() || ''
+    return { type: 'reset-password', token }
+  }
   return null
 }
 
@@ -37,19 +44,21 @@ export default function App() {
   })
   const [userName, setUserName] = useState(() => localStorage.getItem(USER_NAME_KEY) || '')
 
-  const [legalPage, setLegalPage] = useState(getLegalPageFromHash)
+  const [hashRoute, setHashRoute] = useState(getRouteFromHash)
+  const [loginInitialMode, setLoginInitialMode] = useState('signup')
+  const [showDemo, setShowDemo] = useState(false) // logged-out demo journal
   const [currentView, setCurrentView] = useState('home') // 'home' | 'viewer' | 'editor' | 'about' | 'profile'
   const [selectedScrapbook, setSelectedScrapbook] = useState(null)
 
   useEffect(() => {
-    const onHashChange = () => setLegalPage(getLegalPageFromHash())
+    const onHashChange = () => setHashRoute(getRouteFromHash())
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
   const handleCloseLegal = useCallback(() => {
     window.location.hash = ''
-    setLegalPage(null)
+    setHashRoute(null)
   }, [])
 
   const handleUserNameChange = useCallback((nextName) => {
@@ -69,6 +78,26 @@ export default function App() {
     setCurrentView('home')
     setSelectedScrapbook(null)
   }, [])
+
+  const handleResetSuccess = useCallback(() => {
+    clearJournalCache()
+    setHashRoute(null)
+    setShowDemo(false)
+    setLoginInitialMode('signup')
+    setUserName(localStorage.getItem(USER_NAME_KEY) || '')
+    setIsLoggedIn(true)
+    setCurrentView('home')
+    setSelectedScrapbook(null)
+  }, [])
+
+  const handleRequestNewLink = useCallback(() => {
+    setHashRoute(null)
+    setShowDemo(false)
+    setLoginInitialMode('forgot')
+    if (isLoggedIn) {
+      handleLogout()
+    }
+  }, [isLoggedIn, handleLogout])
 
   // Choosing to log out also wipes local drafts. An expired session (below) keeps
   // them, so edits that failed to save are restored after logging back in.
@@ -114,14 +143,38 @@ export default function App() {
     }
   }, [])
 
-  if (legalPage) {
-    return <LegalPage page={legalPage} onBack={handleCloseLegal} />
+  if (hashRoute?.type === 'reset-password') {
+    return (
+      <ResetPasswordPage
+        key={hashRoute.token}
+        token={hashRoute.token}
+        onSuccess={handleResetSuccess}
+        onRequestNewLink={handleRequestNewLink}
+      />
+    )
+  }
+
+  if (hashRoute?.type === 'legal') {
+    return <LegalPage page={hashRoute.page} onBack={handleCloseLegal} />
+  }
+
+  if (!isLoggedIn && showDemo) {
+    return (
+      <Suspense fallback={<LoadingScreen onBack={() => setShowDemo(false)} />}>
+        <JournalViewer scrapbook={demoJournal} onBack={() => setShowDemo(false)} backLabel="Back to sign up" />
+      </Suspense>
+    )
   }
 
   if (!isLoggedIn) {
     return (
       <LoginPage
+        key={loginInitialMode}
+        initialMode={loginInitialMode}
+        onViewDemo={() => setShowDemo(true)}
         onLogin={() => {
+          setShowDemo(false)
+          setLoginInitialMode('signup')
           setUserName(localStorage.getItem(USER_NAME_KEY) || '')
           setIsLoggedIn(true)
         }}
