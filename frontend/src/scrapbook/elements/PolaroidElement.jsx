@@ -14,7 +14,7 @@ export default function PolaroidElement({ el, editable, onUpdate, onOpenMedia })
         <img
           src={el.imageUrl}
           alt={el.caption || 'Polaroid photo'}
-          decoding="async"
+          decoding="sync"
           className="w-full h-full object-cover select-none"
           draggable={false}
         />

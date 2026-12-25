@@ -19,7 +19,7 @@ export default function VideoElement({ el, editable, onUpdate, onOpenMedia }) {
           <img
             src={el.posterUrl}
             alt={el.caption || 'Video thumbnail'}
-            decoding="async"
+            decoding="sync"
             className="w-full h-full object-cover select-none"
             draggable={false}
           />

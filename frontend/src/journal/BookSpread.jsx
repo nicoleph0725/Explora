@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '../scrapbook/elements/elementBox'
 import JournalPage from './JournalPage'
 
@@ -29,6 +29,41 @@ function useBookScale(isSinglePage) {
   return scale
 }
 
+const PRELOAD_RADIUS = 3
+
+/**
+ * Downloads and decodes the photos on nearby pages before you flip to them, so
+ * they're ready the moment the turning page shows them (no white flash).
+ * The decoded images are kept in a ref so the browser doesn't throw them away.
+ */
+function usePreloadNearbyImages(pages, currentPageIndex) {
+  const cache = useRef(new Map())
+
+  useEffect(() => {
+    const wanted = new Set()
+    const from = Math.max(0, currentPageIndex - PRELOAD_RADIUS)
+    const to = Math.min(pages.length - 1, currentPageIndex + PRELOAD_RADIUS)
+    for (let i = from; i <= to; i++) {
+      for (const el of pages[i]?.elements || []) {
+        if (el.imageUrl) wanted.add(el.imageUrl)
+        if (el.posterUrl) wanted.add(el.posterUrl)
+      }
+    }
+
+    for (const url of wanted) {
+      if (cache.current.has(url)) continue
+      const img = new Image()
+      img.src = url
+      img.decode?.().catch(() => {})
+      cache.current.set(url, img)
+    }
+    // Forget images that are now far away, to keep memory low on phones
+    for (const url of cache.current.keys()) {
+      if (!wanted.has(url)) cache.current.delete(url)
+    }
+  }, [pages, currentPageIndex])
+}
+
 /**
  * Renders the hardcover journal spread (or single page on narrow viewports)
  * with leather cover, stacked page edges, spine seam, ribbon bookmark, and
@@ -50,6 +85,7 @@ function BookSpread({
 }) {
   const totalPages = pages.length
   const scale = useBookScale(isSinglePage)
+  usePreloadNearbyImages(pages, currentPageIndex)
 
   const pageAt = (idx) => (idx !== null && idx >= 0 && idx < totalPages ? pages[idx] : null)
 
