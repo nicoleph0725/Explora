@@ -1,33 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '../scrapbook/elements/elementBox'
 import JournalPage from './JournalPage'
-
-function computeBookScale(isSinglePage) {
-  if (typeof window === 'undefined') return 1
-  const bookW = (isSinglePage ? PAGE_WIDTH : PAGE_WIDTH * 2) + 48
-  const bookH = PAGE_HEIGHT + 44
-  const availW = Math.max(280, window.innerWidth - 48)
-  const availH = Math.max(260, window.innerHeight - 170)
-  const next = Math.min(1, availW / bookW, availH / bookH)
-  return Number(next.toFixed(3))
-}
-
-/**
- * Computes a scale factor so the open book (2*760 + frame or 1*760 + frame)
- * fits comfortably inside the viewport between header and footer controls.
- */
-function useBookScale(isSinglePage) {
-  const [scale, setScale] = useState(() => computeBookScale(isSinglePage))
-
-  useEffect(() => {
-    const updateScale = () => setScale(computeBookScale(isSinglePage))
-    updateScale()
-    window.addEventListener('resize', updateScale, { passive: true })
-    return () => window.removeEventListener('resize', updateScale)
-  }, [isSinglePage])
-
-  return scale
-}
+import { COVER_X, COVER_Y } from './useBookLayout'
+import { useSwipeToTurn } from './useSwipeToTurn'
 
 const PRELOAD_RADIUS = 3
 
@@ -65,26 +40,31 @@ function usePreloadNearbyImages(pages, currentPageIndex) {
 }
 
 /**
- * Renders the hardcover journal spread (or single page on narrow viewports)
- * with leather cover, stacked page edges, spine seam, ribbon bookmark, and
- * 3D page-turn animation.
+ * Renders the hardcover journal spread with leather cover, stacked page edges,
+ * spine seam, ribbon bookmark, and 3D page-turn animation.
+ *
+ * On upright phones the book is `isStacked`: held sideways, with the spine across the
+ * middle. Pages flip up and land above it, so the turned page stays on screen.
  */
 function BookSpread({
   pages,
-  isSinglePage,
-  prefersReducedMotion,
+  isStacked,
+  scale,
   currentPageIndex,
   leftIndex,
   rightIndex,
   getSpreadIndices,
   turnState,
+  beginDrag,
+  endDrag,
   journalTitle,
   journalDestination,
   journalDescription,
   onOpenMedia,
 }) {
   const totalPages = pages.length
-  const scale = useBookScale(isSinglePage)
+  const bookRef = useRef(null)
+  const swipeHandlers = useSwipeToTurn({ bookRef, isStacked, turnState, beginDrag, endDrag })
   usePreloadNearbyImages(pages, currentPageIndex)
 
   const pageAt = (idx) => (idx !== null && idx >= 0 && idx < totalPages ? pages[idx] : null)
@@ -96,7 +76,7 @@ function BookSpread({
   let flipBackIdx = null
   let flipDirection = null
 
-  if (turnState && !isSinglePage) {
+  if (turnState) {
     flipDirection = turnState.direction
     const fromSpread = getSpreadIndices(turnState.fromSpread)
     const toSpread = getSpreadIndices(turnState.toSpread)
@@ -114,37 +94,19 @@ function BookSpread({
     }
   }
 
-  let singleBaseIdx = currentPageIndex
-  let singleFlipFrontIdx = null
-  let singleFlipBackIdx = null
-
-  if (turnState && isSinglePage) {
-    flipDirection = turnState.direction
-    if (turnState.direction === 'next') {
-      // Current page turns away to the left, revealing the next page underneath
-      singleBaseIdx = turnState.toPage
-      singleFlipFrontIdx = turnState.fromPage
-      singleFlipBackIdx = turnState.toPage
-    } else {
-      // Previous page swings back in from the left and lands on top of the current page,
-      // so the current page stays underneath until the turn finishes
-      singleBaseIdx = turnState.fromPage
-      singleFlipFrontIdx = turnState.toPage
-      singleFlipBackIdx = turnState.toPage
-    }
-  }
-
   // Turn finished but the leaf is still on screen for a moment: show the destination
   // pages underneath it, so removing the leaf next changes nothing visible
   if (turnState?.settled) {
     baseLeftIdx = leftIndex
     baseRightIdx = rightIndex
-    singleBaseIdx = currentPageIndex
   }
 
-  const spreadWidth = isSinglePage ? PAGE_WIDTH : PAGE_WIDTH * 2
-  const scaledWidth = Math.round((spreadWidth + 36) * scale)
-  const scaledHeight = Math.round((PAGE_HEIGHT + 28) * scale)
+  const spreadWidth = isStacked ? PAGE_WIDTH : PAGE_WIDTH * 2
+  const spreadHeight = isStacked ? PAGE_HEIGHT * 2 : PAGE_HEIGHT
+  const scaledWidth = Math.round((spreadWidth + COVER_X) * scale)
+  const scaledHeight = Math.round((spreadHeight + COVER_Y) * scale)
+  const firstSide = isStacked ? 'top' : 'left'
+  const secondSide = isStacked ? 'bottom' : 'right'
 
   // Pages are only clickable (to open media) while nothing is turning
   const renderPage = (idx, side, interactive = !turnState) => (
@@ -173,79 +135,65 @@ function BookSpread({
 
   return (
     <div
+      ref={bookRef}
+      {...swipeHandlers}
       style={{ width: scaledWidth, height: scaledHeight }}
-      className="relative flex items-center justify-center select-none"
+      className="journal-book relative flex items-center justify-center select-none"
     >
       <div
         style={{
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
         }}
-        className="journal-hardcover relative"
+        className="journal-hardcover relative shrink-0"
       >
-        {/* Ribbon Bookmark hanging from the top-Center spine */}
+        {/* Ribbon Bookmark hanging from the top of the book */}
         <div
           aria-hidden="true"
           className="journal-ribbon"
           style={{
-            left: isSinglePage ? '36px' : 'calc(50% - 11px)',
+            left: isStacked ? '36px' : 'calc(50% - 11px)',
           }}
         />
 
-        {isSinglePage ? (
-          <div
-            style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
-            className={`journal-perspective relative rounded-xs overflow-visible ${
-              prefersReducedMotion ? 'transition-opacity duration-200' : ''
-            }`}
-          >
-            {renderPage(singleBaseIdx, 'single')}
-
-            {turnState &&
-              renderFlipLeaf(
-                `journal-flip-single ${isNext ? 'journal-flip-single-next' : 'journal-flip-single-prev'}`,
-                renderPage(singleFlipFrontIdx, 'single', false),
-                renderPage(singleFlipBackIdx, 'single', false)
-              )}
+        <div
+          style={{ width: spreadWidth, height: spreadHeight }}
+          className={`journal-perspective relative flex items-stretch rounded-xs ${
+            isStacked ? 'journal-stacked flex-col' : ''
+          } ${turnState?.dragging ? 'journal-dragging' : ''}`}
+        >
+          {/* Left (or top) Static Page */}
+          <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
+            {renderPage(baseLeftIdx, firstSide)}
+            {turnState && (
+              <div
+                aria-hidden="true"
+                className={`journal-under-shadow ${isNext ? 'journal-under-shadow-left' : 'journal-under-shadow-reveal'}`}
+              />
+            )}
           </div>
-        ) : (
-          <div
-            style={{ width: PAGE_WIDTH * 2, height: PAGE_HEIGHT }}
-            className="journal-perspective relative flex items-stretch rounded-xs"
-          >
-            {/* Left Static Page */}
-            <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-              {renderPage(baseLeftIdx, 'left')}
-              {turnState && (
-                <div
-                  aria-hidden="true"
-                  className={`journal-under-shadow ${isNext ? 'journal-under-shadow-left' : 'journal-under-shadow-reveal'}`}
-                />
-              )}
-            </div>
 
-            {/* Right Static Page */}
-            <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-              {renderPage(baseRightIdx, 'right')}
-              {turnState && (
-                <div
-                  aria-hidden="true"
-                  className={`journal-under-shadow ${isNext ? 'journal-under-shadow-reveal' : 'journal-under-shadow-right'}`}
-                />
-              )}
-            </div>
-
-            {/* Center Spine Seam with Dashed Gold Thread */}
-            <div aria-hidden="true" className="journal-spine-seam" />
-
-            {turnState &&
-              renderFlipLeaf(
-                isNext ? 'journal-flip-next' : 'journal-flip-prev',
-                renderPage(flipFrontIdx, isNext ? 'right' : 'left', false),
-                renderPage(flipBackIdx, isNext ? 'left' : 'right', false)
-              )}
+          {/* Right (or bottom) Static Page */}
+          <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
+            {renderPage(baseRightIdx, secondSide)}
+            {turnState && (
+              <div
+                aria-hidden="true"
+                className={`journal-under-shadow ${isNext ? 'journal-under-shadow-reveal' : 'journal-under-shadow-right'}`}
+              />
+            )}
           </div>
-        )}
+
+          {/* Center Spine Seam with Dashed Gold Thread */}
+          <div aria-hidden="true" className="journal-spine-seam" />
+
+          {turnState &&
+            renderFlipLeaf(
+              isNext ? 'journal-flip-next' : 'journal-flip-prev',
+              renderPage(flipFrontIdx, isNext ? secondSide : firstSide, false),
+              renderPage(flipBackIdx, isNext ? firstSide : secondSide, false)
+            )}
+        </div>
       </div>
     </div>
   )

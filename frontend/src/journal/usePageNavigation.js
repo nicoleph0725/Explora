@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 
-const NARROW_BREAKPOINT = 900
-const TURN_DURATION_MS = 750
+// Must match the journal-turn-* animation length in index.css
+export const TURN_DURATION_MS = 750
 const SETTLE_MS = 150
 
 // Spread 0 is [endpaper, page 0]; spread s >= 1 is [page 2s-1, page 2s]
@@ -9,10 +9,10 @@ const spreadOfPage = (pageIdx) => (pageIdx === 0 ? 0 : Math.floor((pageIdx + 1) 
 const firstPageOfSpread = (spreadIdx) => (spreadIdx === 0 ? 0 : 2 * spreadIdx - 1)
 
 /**
- * Manages book spread / single-page navigation, responsive breakpoint,
- * reduced-motion preference, and 3D page-turn transition state.
+ * Manages book spread navigation, reduced-motion preference, and 3D page-turn
+ * transition state.
  *
- * Spread layout (two-page mode):
+ * Spread layout ("left" is the top page when the book is stacked on a phone):
  *   spread 0: [null (endpaper), pages[0]]
  *   spread 1: [pages[1], pages[2]]
  *   spread s: [pages[2*s - 1], pages[2*s]]
@@ -20,26 +20,17 @@ const firstPageOfSpread = (spreadIdx) => (spreadIdx === 0 ? 0 : 2 * spreadIdx - 
 export function usePageNavigation({ pageCount, disableKeys = false }) {
   const totalPages = Math.max(1, pageCount)
 
-  const [isSinglePage, setIsSinglePage] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < NARROW_BREAKPOINT : false
-  )
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   )
 
-  // Track the left/primary page index (0-based) so resizing between single & spread keeps place
+  // The first visible page of the open spread (0-based)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
-  // { direction: 'next' | 'prev', fromSpread, toSpread, fromPage, toPage }
+  // { direction: 'next' | 'prev', fromSpread, toSpread, toPage, dragging, settled }
   const [turnState, setTurnState] = useState(null)
   const timerRef = useRef(null)
-
-  useEffect(() => {
-    const onResize = () => setIsSinglePage(window.innerWidth < NARROW_BREAKPOINT)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -61,8 +52,8 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
   const spreadCount = Math.floor(totalPages / 2) + 1
   const spreadIndex = spreadOfPage(clampedPageIndex)
 
-  const canPrev = isSinglePage ? clampedPageIndex > 0 : spreadIndex > 0
-  const canNext = isSinglePage ? clampedPageIndex < totalPages - 1 : spreadIndex < spreadCount - 1
+  const canPrev = spreadIndex > 0
+  const canNext = spreadIndex < spreadCount - 1
 
   const getSpreadIndices = useCallback(
     (sIdx) => {
@@ -77,57 +68,52 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     [totalPages]
   )
 
-  const startNavigation = useCallback(
-    (direction, nextIndex, nextSpread) => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
+  // The turned leaf now lies exactly over the page it landed on. Swap the pages underneath
+  // first ("settled") and only remove the leaf a moment later, so photos underneath
+  // have painted before the leaf disappears (no flash on Safari).
+  const settle = useCallback((landedPage) => {
+    if (landedPage !== null) setCurrentPageIndex(landedPage)
+    setTurnState((s) => (s ? { ...s, settled: true } : s))
+    timerRef.current = setTimeout(() => {
+      setTurnState(null)
+      timerRef.current = null
+    }, SETTLE_MS)
+  }, [])
+
+  // Turn one spread forwards (+1) or backwards (-1). Returns true if a page started turning.
+  const startTurn = useCallback(
+    (step, dragging) => {
+      if (turnState || !(step > 0 ? canNext : canPrev)) return false
+      const toSpread = spreadIndex + step
+      const toPage = firstPageOfSpread(toSpread)
 
       if (prefersReducedMotion) {
-        setTurnState(null)
-        setCurrentPageIndex(nextIndex)
-        return
+        setCurrentPageIndex(toPage)
+        return false
       }
 
       setTurnState({
-        direction,
+        direction: step > 0 ? 'next' : 'prev',
         fromSpread: spreadIndex,
-        toSpread: nextSpread,
-        fromPage: clampedPageIndex,
-        toPage: nextIndex,
+        toSpread,
+        toPage,
+        dragging,
       })
-
-      timerRef.current = setTimeout(() => {
-        // The turned leaf now lies exactly over the new page. Swap the pages underneath
-        // first ("settled") and only remove the leaf a moment later, so photos underneath
-        // have painted before the leaf disappears (no flash on Safari).
-        setCurrentPageIndex(nextIndex)
-        setTurnState((s) => (s ? { ...s, settled: true } : s))
-        timerRef.current = setTimeout(() => {
-          setTurnState(null)
-          timerRef.current = null
-        }, SETTLE_MS)
-      }, TURN_DURATION_MS)
+      if (!dragging) timerRef.current = setTimeout(() => settle(toPage), TURN_DURATION_MS)
+      return true
     },
-    [clampedPageIndex, prefersReducedMotion, spreadIndex]
+    [canNext, canPrev, turnState, spreadIndex, prefersReducedMotion, settle]
+  )
+  const turn = useCallback((step) => startTurn(step, false), [startTurn])
+
+  // Finger-driven turns: the swipe moves the page itself, then reports whether it was
+  // turned all the way (commit) or let fall back
+  const beginDrag = useCallback((step) => startTurn(step, true), [startTurn])
+  const endDrag = useCallback(
+    (commit) => settle(commit && turnState ? turnState.toPage : null),
+    [settle, turnState]
   )
 
-  // Turn one page (single-page mode) or one spread, forwards (+1) or backwards (-1)
-  const turn = useCallback(
-    (step) => {
-      if (turnState || !(step > 0 ? canNext : canPrev)) return
-      const direction = step > 0 ? 'next' : 'prev'
-      if (isSinglePage) {
-        const nextIdx = clampedPageIndex + step
-        startNavigation(direction, nextIdx, spreadOfPage(nextIdx))
-      } else {
-        const nextSpread = spreadIndex + step
-        startNavigation(direction, firstPageOfSpread(nextSpread), nextSpread)
-      }
-    },
-    [canNext, canPrev, turnState, isSinglePage, clampedPageIndex, spreadIndex, startNavigation]
-  )
   const goNext = useCallback(() => turn(1), [turn])
   const goPrev = useCallback(() => turn(-1), [turn])
 
@@ -149,20 +135,12 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
 
   const { leftIndex, rightIndex } = getSpreadIndices(spreadIndex)
 
-  let pageIndicator = `Page ${clampedPageIndex + 1} of ${totalPages}`
-  if (!isSinglePage) {
-    if (leftIndex !== null && rightIndex !== null) {
-      pageIndicator = `Pages ${leftIndex + 1}-${rightIndex + 1} of ${totalPages}`
-    } else if (leftIndex !== null) {
-      pageIndicator = `Page ${leftIndex + 1} of ${totalPages}`
-    } else if (rightIndex !== null) {
-      pageIndicator = `Page ${rightIndex + 1} of ${totalPages}`
-    }
+  let pageIndicator = `Page ${(leftIndex ?? rightIndex) + 1} of ${totalPages}`
+  if (leftIndex !== null && rightIndex !== null) {
+    pageIndicator = `Pages ${leftIndex + 1}-${rightIndex + 1} of ${totalPages}`
   }
 
   return {
-    isSinglePage,
-    prefersReducedMotion,
     currentPageIndex: clampedPageIndex,
     leftIndex,
     rightIndex,
@@ -171,6 +149,8 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     canNext,
     goNext,
     goPrev,
+    beginDrag,
+    endDrag,
     turnState,
     pageIndicator,
   }

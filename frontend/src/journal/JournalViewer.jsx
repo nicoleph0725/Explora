@@ -6,6 +6,7 @@ import WorkbenchTexture from '../ui/WorkbenchTexture'
 import { ChevronLeftIcon, ChevronRightIcon, EditIcon } from '../ui/icons'
 import BookSpread from './BookSpread'
 import MediaLightbox from './MediaLightbox'
+import { useBookLayout } from './useBookLayout'
 import { useJournal } from './useJournal'
 import { usePageNavigation } from './usePageNavigation'
 
@@ -36,9 +37,8 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
   const [lightboxIndex, setLightboxIndex] = useState(null)
   const isLightboxOpen = lightboxIndex !== null
 
+  const { isStacked, scale } = useBookLayout()
   const {
-    isSinglePage,
-    prefersReducedMotion,
     currentPageIndex,
     leftIndex,
     rightIndex,
@@ -47,6 +47,8 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
     canNext,
     goNext,
     goPrev,
+    beginDrag,
+    endDrag,
     turnState,
     pageIndicator,
   } = usePageNavigation({
@@ -65,7 +67,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
   )
 
   return (
-    <div className="min-h-screen h-screen bg-[#23201d] text-beige-light flex flex-col font-sans select-none overflow-hidden relative">
+    <div className="h-dvh bg-[#23201d] text-beige-light flex flex-col font-sans select-none overflow-hidden relative">
       <WorkbenchTexture />
 
       {/* Top Bar */}
@@ -112,16 +114,18 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
       </header>
 
       {/* Main Workbench Area with Book Spread & Wax-Seal Controls */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-3 overflow-hidden">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-2 sm:px-4 py-3 overflow-hidden">
         <BookSpread
           pages={pages}
-          isSinglePage={isSinglePage}
-          prefersReducedMotion={prefersReducedMotion}
+          isStacked={isStacked}
+          scale={scale}
           currentPageIndex={currentPageIndex}
           leftIndex={leftIndex}
           rightIndex={rightIndex}
           getSpreadIndices={getSpreadIndices}
           turnState={turnState}
+          beginDrag={beginDrag}
+          endDrag={endDrag}
           journalTitle={journal.title}
           journalDestination={journal.destination}
           journalDescription={journal.description}
@@ -131,6 +135,15 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
 
       {/* Bottom Navigation Bar */}
       <footer className="relative z-20 px-6 pb-4 pt-1 flex items-center justify-center gap-5 shrink-0">
+        {isStacked && canNext && (
+          <p
+            className={`absolute -top-4 inset-x-0 text-center text-[11px] text-beige-medium/70 pointer-events-none transition-opacity duration-500 ${
+              canPrev || turnState ? 'opacity-0' : ''
+            }`}
+          >
+            Swipe up to turn the page
+          </p>
+        )}
         <button
           type="button"
           onClick={goPrev}

@@ -24,7 +24,7 @@ const JournalPageElement = memo(function JournalPageElement({ el, pageNum, inter
  * Renders a single 760x520 journal page read-only, or an endpaper/blank leaf
  * when `page` is null.
  *
- * `side` ('left' | 'right' | 'single') controls the spine crease shadow and
+ * `side` ('left' | 'right', or 'top' | 'bottom' when stacked) controls the spine crease shadow and
  * page-number placement.
  */
 function JournalPage({
@@ -38,16 +38,11 @@ function JournalPage({
   onOpenMedia,
   interactive = true,
 }) {
-  const creaseClass =
-    side === 'left'
-      ? 'journal-spine-left'
-      : side === 'right'
-      ? 'journal-spine-right'
-      : 'journal-spine-left'
+  const creaseClass = `journal-spine-${side}`
 
   // Inside front cover (endpaper) or trailing blank endpaper leaf
   if (!page) {
-    const isFrontEndpaper = side === 'left'
+    const isFrontEndpaper = side === 'left' || side === 'top'
     return (
       <div
         style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
