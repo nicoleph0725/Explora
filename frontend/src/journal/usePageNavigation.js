@@ -4,15 +4,17 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 export const TURN_DURATION_MS = 750
 const SETTLE_MS = 150
 
+const prefersReducedMotion = () =>
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
 // Spread 0 is [endpaper, page 0]; spread s >= 1 is [page 2s-1, page 2s]
 const spreadOfPage = (pageIdx) => (pageIdx === 0 ? 0 : Math.floor((pageIdx + 1) / 2))
 const firstPageOfSpread = (spreadIdx) => (spreadIdx === 0 ? 0 : 2 * spreadIdx - 1)
 
 /**
- * Manages book spread navigation, reduced-motion preference, and 3D page-turn
- * transition state.
+ * Manages book spread navigation and 3D page-turn transition state.
  *
- * Spread layout ("left" is the top page when the book is stacked on a phone):
+ * Spread layout ("left" is the top page when the book is stacked on a touch screen):
  *   spread 0: [null (endpaper), pages[0]]
  *   spread 1: [pages[1], pages[2]]
  *   spread s: [pages[2*s - 1], pages[2*s]]
@@ -20,31 +22,14 @@ const firstPageOfSpread = (spreadIdx) => (spreadIdx === 0 ? 0 : 2 * spreadIdx - 
 export function usePageNavigation({ pageCount, disableKeys = false }) {
   const totalPages = Math.max(1, pageCount)
 
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  )
-
   // The first visible page of the open spread (0-based)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
+  const [hasTurned, setHasTurned] = useState(false)
   // { direction: 'next' | 'prev', fromSpread, toSpread, toPage, dragging, settled }
   const [turnState, setTurnState] = useState(null)
   const timerRef = useRef(null)
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = (e) => setPrefersReducedMotion(e.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
-    }
-  }, [])
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
   // Clamp index if pageCount shrinks
   const clampedPageIndex = Math.min(currentPageIndex, totalPages - 1)
@@ -68,27 +53,29 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     [totalPages]
   )
 
+  const showPage = useCallback((pageIdx) => {
+    setCurrentPageIndex(pageIdx)
+    setHasTurned(true)
+  }, [])
+
   // The turned leaf now lies exactly over the page it landed on. Swap the pages underneath
   // first ("settled") and only remove the leaf a moment later, so photos underneath
   // have painted before the leaf disappears (no flash on Safari).
   const settle = useCallback((landedPage) => {
-    if (landedPage !== null) setCurrentPageIndex(landedPage)
+    if (landedPage !== null) showPage(landedPage)
     setTurnState((s) => (s ? { ...s, settled: true } : s))
-    timerRef.current = setTimeout(() => {
-      setTurnState(null)
-      timerRef.current = null
-    }, SETTLE_MS)
-  }, [])
+    timerRef.current = setTimeout(() => setTurnState(null), SETTLE_MS)
+  }, [showPage])
 
   // Turn one spread forwards (+1) or backwards (-1). Returns true if a page started turning.
   const startTurn = useCallback(
-    (step, dragging) => {
+    (step, dragging = false) => {
       if (turnState || !(step > 0 ? canNext : canPrev)) return false
       const toSpread = spreadIndex + step
       const toPage = firstPageOfSpread(toSpread)
 
-      if (prefersReducedMotion) {
-        setCurrentPageIndex(toPage)
+      if (prefersReducedMotion()) {
+        showPage(toPage)
         return false
       }
 
@@ -102,9 +89,10 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
       if (!dragging) timerRef.current = setTimeout(() => settle(toPage), TURN_DURATION_MS)
       return true
     },
-    [canNext, canPrev, turnState, spreadIndex, prefersReducedMotion, settle]
+    [canNext, canPrev, turnState, spreadIndex, showPage, settle]
   )
-  const turn = useCallback((step) => startTurn(step, false), [startTurn])
+  const goNext = useCallback(() => startTurn(1), [startTurn])
+  const goPrev = useCallback(() => startTurn(-1), [startTurn])
 
   // Finger-driven turns: the swipe moves the page itself, then reports whether it was
   // turned all the way (commit) or let fall back
@@ -113,9 +101,6 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     (commit) => settle(commit && turnState ? turnState.toPage : null),
     [settle, turnState]
   )
-
-  const goNext = useCallback(() => turn(1), [turn])
-  const goPrev = useCallback(() => turn(-1), [turn])
 
   useEffect(() => {
     if (disableKeys) return
@@ -147,6 +132,7 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
     getSpreadIndices,
     canPrev,
     canNext,
+    hasTurned,
     goNext,
     goPrev,
     beginDrag,

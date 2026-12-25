@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef } from 'react'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '../scrapbook/elements/elementBox'
 import JournalPage from './JournalPage'
+import SwipeHint from './SwipeHint'
 import { COVER_X, COVER_Y } from './useBookLayout'
 import { useSwipeToTurn } from './useSwipeToTurn'
 
@@ -43,13 +44,16 @@ function usePreloadNearbyImages(pages, currentPageIndex) {
  * Renders the hardcover journal spread with leather cover, stacked page edges,
  * spine seam, ribbon bookmark, and 3D page-turn animation.
  *
- * On upright phones the book is `isStacked`: held sideways, with the spine across the
+ * On upright phones and tablets the book is `isStacked`: held sideways, with the spine across the
  * middle. Pages flip up and land above it, so the turned page stays on screen.
+ *
+ * `showSwipeHint` flies a paper plane up the book while the next page lifts, to teach the swipe.
  */
 function BookSpread({
   pages,
   isStacked,
   scale,
+  showSwipeHint,
   currentPageIndex,
   leftIndex,
   rightIndex,
@@ -69,36 +73,24 @@ function BookSpread({
 
   const pageAt = (idx) => (idx !== null && idx >= 0 && idx < totalPages ? pages[idx] : null)
 
-  // Determine static underneath pages and flipping leaf faces during a turn
+  // During a turn, work out which pages lie flat and which are on the two faces of the leaf.
+  // Once settled, the destination pages are already underneath the leaf, so removing it
+  // changes nothing visible.
+  const isNext = turnState?.direction === 'next'
   let baseLeftIdx = leftIndex
   let baseRightIdx = rightIndex
   let flipFrontIdx = null
   let flipBackIdx = null
-  let flipDirection = null
 
   if (turnState) {
-    flipDirection = turnState.direction
-    const fromSpread = getSpreadIndices(turnState.fromSpread)
-    const toSpread = getSpreadIndices(turnState.toSpread)
-
-    if (flipDirection === 'next') {
-      baseLeftIdx = fromSpread.leftIndex
-      baseRightIdx = toSpread.rightIndex
-      flipFrontIdx = fromSpread.rightIndex
-      flipBackIdx = toSpread.leftIndex
-    } else {
-      baseLeftIdx = toSpread.leftIndex
-      baseRightIdx = fromSpread.rightIndex
-      flipFrontIdx = fromSpread.leftIndex
-      flipBackIdx = toSpread.rightIndex
+    const from = getSpreadIndices(turnState.fromSpread)
+    const to = getSpreadIndices(turnState.toSpread)
+    flipFrontIdx = isNext ? from.rightIndex : from.leftIndex
+    flipBackIdx = isNext ? to.leftIndex : to.rightIndex
+    if (!turnState.settled) {
+      baseLeftIdx = (isNext ? from : to).leftIndex
+      baseRightIdx = (isNext ? to : from).rightIndex
     }
-  }
-
-  // Turn finished but the leaf is still on screen for a moment: show the destination
-  // pages underneath it, so removing the leaf next changes nothing visible
-  if (turnState?.settled) {
-    baseLeftIdx = leftIndex
-    baseRightIdx = rightIndex
   }
 
   const spreadWidth = isStacked ? PAGE_WIDTH : PAGE_WIDTH * 2
@@ -123,15 +115,21 @@ function BookSpread({
     />
   )
 
-  // The turning sheet: `front` shows the page being turned away, `back` the page it reveals
-  const renderFlipLeaf = (className, front, back) => (
-    <div aria-hidden="true" className={`journal-flip-leaf ${className}`}>
-      <div className="journal-flip-face journal-flip-front">{front}</div>
-      <div className="journal-flip-face journal-flip-back">{back}</div>
+  // The two pages lying flat. `isRevealed`: the turning leaf is lifting off this page
+  const renderBasePage = (idx, side, isRevealed, className = '') => (
+    <div
+      className={`relative overflow-hidden ${className}`}
+      style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
+    >
+      {renderPage(idx, side)}
+      {turnState && (
+        <div
+          aria-hidden="true"
+          className={`journal-under-shadow ${isRevealed ? 'journal-under-shadow-reveal' : 'journal-under-shadow-sweep'}`}
+        />
+      )}
     </div>
   )
-
-  const isNext = flipDirection === 'next'
 
   return (
     <div
@@ -160,39 +158,30 @@ function BookSpread({
           style={{ width: spreadWidth, height: spreadHeight }}
           className={`journal-perspective relative flex items-stretch rounded-xs ${
             isStacked ? 'journal-stacked flex-col' : ''
-          } ${turnState?.dragging ? 'journal-dragging' : ''}`}
+          } ${turnState?.dragging ? 'journal-dragging' : ''} ${showSwipeHint ? 'journal-swipe-hint' : ''}`}
         >
-          {/* Left (or top) Static Page */}
-          <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-            {renderPage(baseLeftIdx, firstSide)}
-            {turnState && (
-              <div
-                aria-hidden="true"
-                className={`journal-under-shadow ${isNext ? 'journal-under-shadow-left' : 'journal-under-shadow-reveal'}`}
-              />
-            )}
-          </div>
-
-          {/* Right (or bottom) Static Page */}
-          <div className="relative overflow-hidden" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}>
-            {renderPage(baseRightIdx, secondSide)}
-            {turnState && (
-              <div
-                aria-hidden="true"
-                className={`journal-under-shadow ${isNext ? 'journal-under-shadow-reveal' : 'journal-under-shadow-right'}`}
-              />
-            )}
-          </div>
+          {renderBasePage(baseLeftIdx, firstSide, !isNext)}
+          {renderBasePage(baseRightIdx, secondSide, isNext, 'journal-next-page')}
 
           {/* Center Spine Seam with Dashed Gold Thread */}
           <div aria-hidden="true" className="journal-spine-seam" />
 
-          {turnState &&
-            renderFlipLeaf(
-              isNext ? 'journal-flip-next' : 'journal-flip-prev',
-              renderPage(flipFrontIdx, isNext ? secondSide : firstSide, false),
-              renderPage(flipBackIdx, isNext ? firstSide : secondSide, false)
-            )}
+          {/* The turning leaf: the page being turned away, with the page it reveals on its back */}
+          {turnState && (
+            <div
+              aria-hidden="true"
+              className={`journal-flip-leaf ${isNext ? 'journal-flip-next' : 'journal-flip-prev'}`}
+            >
+              <div className="journal-flip-face journal-flip-front">
+                {renderPage(flipFrontIdx, isNext ? secondSide : firstSide, false)}
+              </div>
+              <div className="journal-flip-face journal-flip-back">
+                {renderPage(flipBackIdx, isNext ? firstSide : secondSide, false)}
+              </div>
+            </div>
+          )}
+
+          {showSwipeHint && <SwipeHint />}
         </div>
       </div>
     </div>

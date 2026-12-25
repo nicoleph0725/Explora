@@ -6,9 +6,9 @@ const NARROW_BREAKPOINT = 900
 export const COVER_X = 36
 export const COVER_Y = 28
 
-function fitScale(pagesAcross, pagesDown, margin) {
+function fitScale(pagesAcross, pagesDown, margin, controlsHeight) {
   const availW = Math.max(280, window.innerWidth - margin)
-  const availH = Math.max(120, window.innerHeight - 170) // header + footer controls
+  const availH = Math.max(120, window.innerHeight - controlsHeight)
   return Math.min(
     1,
     availW / (PAGE_WIDTH * pagesAcross + COVER_X + 12),
@@ -17,17 +17,21 @@ function fitScale(pagesAcross, pagesDown, margin) {
 }
 
 /**
- * Picks how the open book is held. Wide screens always show the two pages side by side.
- * On narrow screens we use whichever arrangement makes the pages bigger: stacked (spine
- * running across the middle) on an upright phone, side by side once it's turned sideways.
+ * Picks how the open book is held. Computers with a wide window always show the two pages
+ * side by side. Touch screens and narrow windows use whichever arrangement makes the pages
+ * bigger: stacked (spine running across the middle) when upright, side by side when sideways.
+ *
+ * `isTouch` (phones and tablets) turns pages by swiping, without buttons.
  */
 function computeLayout() {
-  if (typeof window === 'undefined') return { isStacked: false, scale: 1 }
-  const isNarrow = window.innerWidth < NARROW_BREAKPOINT
-  const sideBySide = fitScale(2, 1, 48)
-  const stacked = isNarrow ? fitScale(1, 2, 24) : 0
+  if (typeof window === 'undefined') return { isTouch: false, isStacked: false, scale: 1 }
+  const isTouch = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  const canStack = isTouch || window.innerWidth < NARROW_BREAKPOINT
+  const controlsHeight = isTouch ? 150 : 170 // header + footer
+  const sideBySide = fitScale(2, 1, 48, controlsHeight)
+  const stacked = canStack ? fitScale(1, 2, 24, controlsHeight) : 0
   const isStacked = stacked > sideBySide
-  return { isStacked, scale: Number((isStacked ? stacked : sideBySide).toFixed(3)) }
+  return { isTouch, isStacked, scale: Number((isStacked ? stacked : sideBySide).toFixed(3)) }
 }
 
 export function useBookLayout() {
@@ -37,7 +41,7 @@ export function useBookLayout() {
     const update = () =>
       setLayout((prev) => {
         const next = computeLayout()
-        return next.isStacked === prev.isStacked && next.scale === prev.scale ? prev : next
+        return Object.keys(next).every((key) => next[key] === prev[key]) ? prev : next
       })
     window.addEventListener('resize', update, { passive: true })
     return () => window.removeEventListener('resize', update)

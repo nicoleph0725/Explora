@@ -37,7 +37,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
   const [lightboxIndex, setLightboxIndex] = useState(null)
   const isLightboxOpen = lightboxIndex !== null
 
-  const { isStacked, scale } = useBookLayout()
+  const { isTouch, isStacked, scale } = useBookLayout()
   const {
     currentPageIndex,
     leftIndex,
@@ -45,6 +45,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
     getSpreadIndices,
     canPrev,
     canNext,
+    hasTurned,
     goNext,
     goPrev,
     beginDrag,
@@ -55,6 +56,10 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
     pageCount: pages.length,
     disableKeys: isLightboxOpen,
   })
+
+  const showSwipeHint = isTouch && canNext && !hasTurned && !turnState
+  // Touch screens swipe instead, but VoiceOver takes over swipes, so keep the buttons for screen readers
+  const turnButtonClass = isTouch ? 'sr-only' : 'journal-wax-btn'
 
   const handleOpenMedia = useCallback(
     (el) => {
@@ -93,9 +98,11 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <span className="hidden md:inline-block font-mono text-xs text-gold uppercase tracking-widest px-3 py-1 rounded-full bg-maroon-dark/60 border border-gold/25">
-            {pageIndicator}
-          </span>
+          {!isTouch && (
+            <span className="hidden md:inline-block font-mono text-xs text-gold uppercase tracking-widest px-3 py-1 rounded-full bg-maroon-dark/60 border border-gold/25">
+              {pageIndicator}
+            </span>
+          )}
 
           {onEdit && (
             <button
@@ -119,6 +126,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
           pages={pages}
           isStacked={isStacked}
           scale={scale}
+          showSwipeHint={showSwipeHint}
           currentPageIndex={currentPageIndex}
           leftIndex={leftIndex}
           rightIndex={rightIndex}
@@ -135,13 +143,13 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
 
       {/* Bottom Navigation Bar */}
       <footer className="relative z-20 px-6 pb-4 pt-1 flex items-center justify-center gap-5 shrink-0">
-        {isStacked && canNext && (
+        {isTouch && (
           <p
-            className={`absolute -top-4 inset-x-0 text-center text-[11px] text-beige-medium/70 pointer-events-none transition-opacity duration-500 ${
-              canPrev || turnState ? 'opacity-0' : ''
+            className={`absolute -top-4 inset-x-0 text-center text-[11px] [@media(min-height:700px)]:-top-5 [@media(min-height:700px)]:text-sm text-beige-medium/70 pointer-events-none transition-opacity duration-500 ${
+              showSwipeHint ? '' : 'opacity-0'
             }`}
           >
-            Swipe up to turn the page
+            Swipe {isStacked ? 'up' : 'left'} to turn the page
           </p>
         )}
         <button
@@ -149,7 +157,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
           onClick={goPrev}
           disabled={!canPrev || Boolean(turnState)}
           aria-label="Previous page"
-          className="journal-wax-btn"
+          className={turnButtonClass}
         >
           <ChevronLeftIcon size={20} weight="bold" />
         </button>
@@ -165,7 +173,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
           onClick={goNext}
           disabled={!canNext || Boolean(turnState)}
           aria-label="Next page"
-          className="journal-wax-btn"
+          className={turnButtonClass}
         >
           <ChevronRightIcon size={20} weight="bold" />
         </button>

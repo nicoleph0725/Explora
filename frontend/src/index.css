@@ -241,7 +241,7 @@
     transform: rotateY(180deg) translateZ(0.1px);
 }
 
-/* Upright phones: the book is held sideways, so pages hinge on the middle and flip up/down */
+/* Upright phones and tablets: the book is held sideways, so pages hinge on the middle and flip up/down */
 .journal-stacked .journal-spine-seam {
     top: 50%;
     bottom: auto;
@@ -345,8 +345,7 @@
     z-index: 28;
 }
 
-.journal-under-shadow-left,
-.journal-under-shadow-right {
+.journal-under-shadow-sweep {
     background: rgba(42, 18, 21, 0.22);
     animation: journal-shadow-sweep 0.75s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
 }
@@ -378,6 +377,125 @@
 /* Swipes on the book turn pages instead of scrolling; pinch-to-zoom still works */
 .journal-book {
     touch-action: pinch-zoom;
+}
+
+/* Touch screens, until the first page turn: a paper plane flies across the book three times and the
+   next page lifts along with it (see SwipeHint.jsx) */
+.journal-swipe-hint {
+    --hint-timing: 3.4s linear 0.8s 3 both;
+    background-color: #D7C4B1;
+}
+
+.journal-swipe-hint .journal-next-page {
+    transform-origin: left center;
+    animation: journal-hint-lift-left var(--hint-timing);
+    animation-timing-function: ease-in-out;
+}
+
+.journal-swipe-hint.journal-stacked .journal-next-page {
+    transform-origin: center top;
+    animation-name: journal-hint-lift-up;
+}
+
+/* Drawn flying up; turned to fly left when the pages are side by side */
+.journal-flight {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 760px;
+    height: 1040px;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    overflow: visible;
+    z-index: 50;
+    pointer-events: none;
+}
+
+.journal-stacked .journal-flight {
+    transform: translate(-50%, -50%);
+}
+
+.journal-flight-plane {
+    stroke: #722F37;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 7px 5px rgba(42, 18, 21, 0.35));
+    animation: journal-flight-fly var(--hint-timing);
+}
+
+.journal-flight-route {
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: 1 9;
+    animation: journal-flight-fade var(--hint-timing);
+}
+
+.journal-flight-reveal {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 14;
+    stroke-dasharray: 1;
+    animation: journal-flight-reveal var(--hint-timing);
+}
+
+.journal-flight-touch {
+    fill: rgba(197, 168, 128, 0.3);
+    stroke: #C5A880;
+    stroke-width: 1.5;
+    transform-origin: 172px 424px;
+    animation: journal-flight-touch var(--hint-timing);
+}
+
+/* Points along FLIGHT_PATH in SwipeHint.jsx */
+@keyframes journal-flight-fly {
+    0% { opacity: 0; transform: translate(172px, 424px) scale(0.4); }
+    14% { opacity: 1; transform: translate(172px, 424px) rotate(0deg); }
+    20% { opacity: 1; transform: translate(173px, 412px) rotate(7deg); }
+    26% { opacity: 1; transform: translate(181px, 384px) rotate(24deg); }
+    32% { opacity: 1; transform: translate(206px, 339px) rotate(28deg); }
+    38% { opacity: 1; transform: translate(210px, 272px) rotate(-21deg); }
+    44% { opacity: 1; transform: translate(180px, 208px) rotate(-19deg); }
+    50% { opacity: 1; transform: translate(172px, 158px) rotate(0deg); }
+    56% { opacity: 1; transform: translate(175px, 129px) rotate(8deg); }
+    62% { opacity: 1; transform: translate(176px, 120px) rotate(10deg); }
+    72%, 100% { opacity: 0; transform: translate(180px, 78px) rotate(10deg) scale(0.8); }
+}
+
+/* Speeds up then slows down, in step with the plane */
+@keyframes journal-flight-reveal {
+    0%, 14% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+    38% { stroke-dashoffset: 0.5; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+    62%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes journal-flight-fade {
+    0%, 66% { opacity: 1; }
+    80%, 100% { opacity: 0; }
+}
+
+@keyframes journal-flight-touch {
+    0% { opacity: 0; transform: scale(0.3); }
+    12% { opacity: 1; transform: scale(1); }
+    38%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+@keyframes journal-hint-lift-up {
+    0%, 18%, 88%, 100% { transform: rotateX(0deg); }
+    58%, 64% { transform: rotateX(38deg); }
+}
+
+@keyframes journal-hint-lift-left {
+    0%, 18%, 88%, 100% { transform: rotateY(0deg); }
+    58%, 64% { transform: rotateY(-38deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .journal-swipe-hint .journal-next-page {
+        animation: none;
+    }
+
+    .journal-flight {
+        display: none;
+    }
 }
 
 .journal-wax-btn {
