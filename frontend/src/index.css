@@ -224,8 +224,13 @@
     overflow: hidden;
 }
 
+/* An explicit 3D transform on both faces stops iOS Safari flashing the hidden side */
+.journal-flip-front {
+    transform: rotateY(0deg) translateZ(0.1px);
+}
+
 .journal-flip-back {
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) translateZ(0.1px);
 }
 
 @keyframes journal-turn-next {
@@ -528,4 +533,14 @@
     opacity: 0.5;
     font-style: italic;
     pointer-events: none;
+}
+
+/* iPhones zoom the whole page in when you tap a text box with text smaller than 16px,
+   and don't zoom back out. Keep form text at 16px on phones to stop that. */
+@media (max-width: 640px) {
+    input,
+    textarea,
+    select {
+        font-size: 16px;
+    }
 }

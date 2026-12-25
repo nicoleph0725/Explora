@@ -84,9 +84,18 @@ function BookSpread({
 
   if (turnState && isSinglePage) {
     flipDirection = turnState.direction
-    singleBaseIdx = turnState.toPage
-    singleFlipFrontIdx = turnState.fromPage
-    singleFlipBackIdx = turnState.toPage
+    if (turnState.direction === 'next') {
+      // Current page turns away to the left, revealing the next page underneath
+      singleBaseIdx = turnState.toPage
+      singleFlipFrontIdx = turnState.fromPage
+      singleFlipBackIdx = turnState.toPage
+    } else {
+      // Previous page swings back in from the left and lands on top of the current page,
+      // so the current page stays underneath until the turn finishes
+      singleBaseIdx = turnState.fromPage
+      singleFlipFrontIdx = turnState.toPage
+      singleFlipBackIdx = turnState.toPage
+    }
   }
 
   const spreadWidth = isSinglePage ? PAGE_WIDTH : PAGE_WIDTH * 2
