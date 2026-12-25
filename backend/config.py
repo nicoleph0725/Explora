@@ -59,6 +59,8 @@ SMTP_PORT = int(os.getenv("SMTP_PORT") or 587)
 SMTP_USER = (os.getenv("SMTP_USER") or "").strip()
 SMTP_PASSWORD = (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
 SMTP_FROM = (os.getenv("SMTP_FROM") or SMTP_USER).strip()
+# Brevo (HTTPS email API). If set, used instead of SMTP. SMTP_FROM must be a sender verified in Brevo.
+BREVO_API_KEY = (os.getenv("BREVO_API_KEY") or "").strip()
 
 # Public URL of the frontend, used to build links in emails (no trailing slash).
 FRONTEND_URL = (os.getenv("FRONTEND_URL") or "http://localhost:5173").strip().rstrip("/")
