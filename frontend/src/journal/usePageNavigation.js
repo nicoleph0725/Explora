@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 
 const NARROW_BREAKPOINT = 900
 const TURN_DURATION_MS = 750
+const SETTLE_MS = 150
 
 // Spread 0 is [endpaper, page 0]; spread s >= 1 is [page 2s-1, page 2s]
 const spreadOfPage = (pageIdx) => (pageIdx === 0 ? 0 : Math.floor((pageIdx + 1) / 2))
@@ -98,9 +99,15 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
       })
 
       timerRef.current = setTimeout(() => {
+        // The turned leaf now lies exactly over the new page. Swap the pages underneath
+        // first ("settled") and only remove the leaf a moment later, so photos underneath
+        // have painted before the leaf disappears (no flash on Safari).
         setCurrentPageIndex(nextIndex)
-        setTurnState(null)
-        timerRef.current = null
+        setTurnState((s) => (s ? { ...s, settled: true } : s))
+        timerRef.current = setTimeout(() => {
+          setTurnState(null)
+          timerRef.current = null
+        }, SETTLE_MS)
       }, TURN_DURATION_MS)
     },
     [clampedPageIndex, prefersReducedMotion, spreadIndex]

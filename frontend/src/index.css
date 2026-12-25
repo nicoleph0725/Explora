@@ -233,6 +233,33 @@
     transform: rotateY(180deg) translateZ(0.1px);
 }
 
+/* Swap which face is shown exactly halfway through the turn (when the leaf is edge-on).
+   Safari doesn't reliably hide the back of a turning page when it holds tilted items
+   like polaroids, so we don't rely on backface-visibility alone. */
+.journal-flip-next .journal-flip-front,
+.journal-flip-prev .journal-flip-front,
+.journal-flip-single-next .journal-flip-front,
+.journal-flip-single-prev .journal-flip-back {
+    animation: journal-face-out 0.75s linear forwards;
+}
+
+.journal-flip-next .journal-flip-back,
+.journal-flip-prev .journal-flip-back,
+.journal-flip-single-next .journal-flip-back,
+.journal-flip-single-prev .journal-flip-front {
+    animation: journal-face-in 0.75s linear forwards;
+}
+
+@keyframes journal-face-out {
+    0%, 49.9% { visibility: visible; }
+    50%, 100% { visibility: hidden; }
+}
+
+@keyframes journal-face-in {
+    0%, 49.9% { visibility: hidden; }
+    50%, 100% { visibility: visible; }
+}
+
 @keyframes journal-turn-next {
     0% {
         transform: rotateY(0deg);
@@ -535,12 +562,18 @@
     pointer-events: none;
 }
 
-/* iPhones zoom the whole page in when you tap a text box with text smaller than 16px,
-   and don't zoom back out. Keep form text at 16px on phones to stop that. */
-@media (max-width: 640px) {
+/* iPhones and iPads zoom the whole page in when you tap a text box with text smaller than 16px,
+   and don't zoom back out. Keep form text at 16px on phones and tablets to stop that. */
+@media (max-width: 640px), (pointer: coarse) {
     input,
     textarea,
     select {
         font-size: 16px;
     }
+}
+
+/* Stop iPhone/iPad Safari enlarging text on its own (e.g. when rotating to landscape) */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }

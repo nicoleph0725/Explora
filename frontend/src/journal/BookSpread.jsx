@@ -134,6 +134,14 @@ function BookSpread({
     }
   }
 
+  // Turn finished but the leaf is still on screen for a moment: show the destination
+  // pages underneath it, so removing the leaf next changes nothing visible
+  if (turnState?.settled) {
+    baseLeftIdx = leftIndex
+    baseRightIdx = rightIndex
+    singleBaseIdx = currentPageIndex
+  }
+
   const spreadWidth = isSinglePage ? PAGE_WIDTH : PAGE_WIDTH * 2
   const scaledWidth = Math.round((spreadWidth + 36) * scale)
   const scaledHeight = Math.round((PAGE_HEIGHT + 28) * scale)
