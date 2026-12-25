@@ -48,12 +48,14 @@ function usePreloadNearbyImages(pages, currentPageIndex) {
  * middle. Pages flip up and land above it, so the turned page stays on screen.
  *
  * `showSwipeHint` flies a paper plane up the book while the next page lifts, to teach the swipe.
+ * `showMediaHint` lifts photos and videos off the page, to show they can be opened.
  */
 function BookSpread({
   pages,
   isStacked,
   scale,
   showSwipeHint,
+  showMediaHint,
   currentPageIndex,
   leftIndex,
   rightIndex,
@@ -140,6 +142,7 @@ function BookSpread({
     >
       <div
         style={{
+          '--book-scale': scale,
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
         }}
@@ -158,7 +161,7 @@ function BookSpread({
           style={{ width: spreadWidth, height: spreadHeight }}
           className={`journal-perspective relative flex items-stretch rounded-xs ${
             isStacked ? 'journal-stacked flex-col' : ''
-          } ${turnState?.dragging ? 'journal-dragging' : ''} ${showSwipeHint ? 'journal-swipe-hint' : ''}`}
+          } ${turnState?.dragging ? 'journal-dragging' : ''} ${showSwipeHint ? 'journal-swipe-hint' : ''} ${showMediaHint ? 'journal-media-hint' : ''}`}
         >
           {renderBasePage(baseLeftIdx, firstSide, !isNext)}
           {renderBasePage(baseRightIdx, secondSide, isNext, 'journal-next-page')}

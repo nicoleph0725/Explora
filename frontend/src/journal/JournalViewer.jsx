@@ -36,6 +36,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
   const mediaItems = useMemo(() => collectJournalMedia(pages), [pages])
   const [lightboxIndex, setLightboxIndex] = useState(null)
   const isLightboxOpen = lightboxIndex !== null
+  const [hasOpenedMedia, setHasOpenedMedia] = useState(false)
 
   const { isTouch, isStacked, scale } = useBookLayout()
   const {
@@ -58,6 +59,17 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
   })
 
   const showSwipeHint = isTouch && canNext && !hasTurned && !turnState
+  const isMediaVisible = mediaItems.some(
+    ({ pageIndex }) => pageIndex === leftIndex || pageIndex === rightIndex
+  )
+  // One tip at a time: how to turn the page first, then that photos and videos open up
+  let hintText = null
+  if (showSwipeHint) {
+    hintText = `Swipe ${isStacked ? 'up' : 'left'} to turn the page`
+  } else if (!hasOpenedMedia && isMediaVisible && !turnState) {
+    hintText = `${isTouch ? 'Tap' : 'Click'} a photo or video for a closer look`
+  }
+
   // Touch screens swipe instead, but VoiceOver takes over swipes, so keep the buttons for screen readers
   const turnButtonClass = isTouch ? 'sr-only' : 'journal-wax-btn'
 
@@ -66,6 +78,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
       const idx = mediaItems.findIndex((item) => item.el.id === el.id)
       if (idx !== -1) {
         setLightboxIndex(idx)
+        setHasOpenedMedia(true)
       }
     },
     [mediaItems]
@@ -127,6 +140,7 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
           isStacked={isStacked}
           scale={scale}
           showSwipeHint={showSwipeHint}
+          showMediaHint={!hasOpenedMedia}
           currentPageIndex={currentPageIndex}
           leftIndex={leftIndex}
           rightIndex={rightIndex}
@@ -143,13 +157,12 @@ function JournalViewerContent({ journal, onBack, onEdit, onPrefetchEdit, backLab
 
       {/* Bottom Navigation Bar */}
       <footer className="relative z-20 px-6 pb-4 pt-1 flex items-center justify-center gap-5 shrink-0">
-        {isTouch && (
+        {hintText && (
           <p
-            className={`absolute -top-4 inset-x-0 text-center text-[11px] [@media(min-height:700px)]:-top-5 [@media(min-height:700px)]:text-sm text-beige-medium/70 pointer-events-none transition-opacity duration-500 ${
-              showSwipeHint ? '' : 'opacity-0'
-            }`}
+            key={hintText}
+            className="journal-hint-text absolute -top-4 inset-x-0 text-center text-[11px] [@media(min-height:700px)]:-top-5 [@media(min-height:700px)]:text-sm text-beige-medium/70 pointer-events-none"
           >
-            Swipe {isStacked ? 'up' : 'left'} to turn the page
+            {hintText}
           </p>
         )}
         <button

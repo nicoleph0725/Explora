@@ -3,9 +3,10 @@ import ElementContent from '../scrapbook/elements/ElementContent'
 import { getElementBoxStyle, PAGE_HEIGHT, PAGE_WIDTH } from '../scrapbook/elements/elementBox'
 import { MEDIA_ELEMENT_TYPES } from '../scrapbook/elements/elementRegistry'
 import { getPatternBg } from '../scrapbook/utils/canvasPatterns'
+import GoldDust from './GoldDust'
 import JournalTitlePlate from './JournalTitlePlate'
 
-const JournalPageElement = memo(function JournalPageElement({ el, pageNum, interactive, onOpenMedia }) {
+const JournalPageElement = memo(function JournalPageElement({ el, order, pageNum, interactive, onOpenMedia }) {
   const isMedia = MEDIA_ELEMENT_TYPES.has(el.type)
   const canOpen = Boolean(interactive && isMedia && onOpenMedia)
 
@@ -14,8 +15,11 @@ const JournalPageElement = memo(function JournalPageElement({ el, pageNum, inter
   }, [onOpenMedia, el, pageNum])
 
   return (
-    <div style={getElementBoxStyle(el)}>
-      <ElementContent el={el} editable={false} onOpenMedia={canOpen ? handleOpen : undefined} />
+    <div style={{ ...getElementBoxStyle(el), '--order': order }}>
+      <div className={`w-full h-full ${canOpen ? 'journal-print' : ''}`}>
+        <ElementContent el={el} editable={false} onOpenMedia={canOpen ? handleOpen : undefined} />
+      </div>
+      {canOpen && <GoldDust />}
     </div>
   )
 })
@@ -81,10 +85,11 @@ function JournalPage({
       </div>
 
       {/* Read-only Elements */}
-      {elements.map((el) => (
+      {elements.map((el, index) => (
         <JournalPageElement
           key={el.id}
           el={el}
+          order={elements.slice(0, index).filter(({ type }) => MEDIA_ELEMENT_TYPES.has(type)).length}
           pageNum={pageNum}
           interactive={interactive}
           onOpenMedia={onOpenMedia}

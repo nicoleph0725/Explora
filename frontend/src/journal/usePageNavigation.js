@@ -28,6 +28,7 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
   // { direction: 'next' | 'prev', fromSpread, toSpread, toPage, dragging, settled }
   const [turnState, setTurnState] = useState(null)
   const timerRef = useRef(null)
+  const dragTargetRef = useRef(null) // page the finger is turning to
 
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
@@ -86,7 +87,8 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
         toPage,
         dragging,
       })
-      if (!dragging) timerRef.current = setTimeout(() => settle(toPage), TURN_DURATION_MS)
+      if (dragging) dragTargetRef.current = toPage
+      else timerRef.current = setTimeout(() => settle(toPage), TURN_DURATION_MS)
       return true
     },
     [canNext, canPrev, turnState, spreadIndex, showPage, settle]
@@ -98,8 +100,8 @@ export function usePageNavigation({ pageCount, disableKeys = false }) {
   // turned all the way (commit) or let fall back
   const beginDrag = useCallback((step) => startTurn(step, true), [startTurn])
   const endDrag = useCallback(
-    (commit) => settle(commit && turnState ? turnState.toPage : null),
-    [settle, turnState]
+    (commit) => settle(commit ? dragTargetRef.current : null),
+    [settle]
   )
 
   useEffect(() => {

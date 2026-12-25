@@ -3,6 +3,9 @@ import { TURN_DURATION_MS } from './usePageNavigation'
 
 const START_DISTANCE = 10 // px the finger moves before it counts as a swipe, not a tap
 const FLICK_SPEED = 0.35 // px per ms
+// Any swipe this short and quick also counts as a flick. Slow phones deliver moves late and
+// in bunches, so the speed between the last two can't be trusted on its own.
+const QUICK_SWIPE = { maxTime: 500, minDistance: 24 }
 const COMMIT_PROGRESS = 0.3 // let go past this point and the page finishes turning
 
 const isZoomedIn = () => (window.visualViewport?.scale ?? 1) > 1.05
@@ -72,7 +75,13 @@ export function useSwipeToTurn({ bookRef, isStacked, turnState, beginDrag, endDr
 
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' || !e.isPrimary || turnState || isZoomedIn()) return
-    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false }
+    gesture.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      time: e.timeStamp,
+      active: false,
+    }
   }
 
   const onPointerMove = (e) => {
@@ -123,8 +132,15 @@ export function useSwipeToTurn({ bookRef, isStacked, turnState, beginDrag, endDr
     gesture.current = null
     if (!g.active) return
     const speed = e.timeStamp - g.lastTime < 80 ? g.speed : 0
-    const flicked = Math.abs(speed) > FLICK_SPEED
-    release(!cancelled && (flicked ? speed > 0 : progress.current > COMMIT_PROGRESS))
+    const travelled = ((g.horizontal ? g.x : g.y) - g.last) * g.direction
+    const isQuickSwipe =
+      e.timeStamp - g.time < QUICK_SWIPE.maxTime && travelled > QUICK_SWIPE.minDistance
+    const flungBack = speed < -FLICK_SPEED
+    release(
+      !cancelled &&
+        !flungBack &&
+        (speed > FLICK_SPEED || isQuickSwipe || progress.current > COMMIT_PROGRESS)
+    )
   }
 
   return {
